@@ -310,6 +310,12 @@ Authorization: Bearer {tokenConexao_hubi}`}
             <code>IFOOD</code>, <code>99FOOD</code>, <code>AIQFOME</code>, <code>KEETA</code>) em produto, adicional, tamanho, sabor, massa ou borda.
           </p>
           <p style={{ margin: 0, fontSize: 13 }}>
+            <strong>Turnos de venda por item (opcional):</strong> envie <code>horarios</code> (mesma estrutura <code>{`[{ dia: 1..7, faixas: [{ inicio, fim }] }]`}</code> da loja) para restringir quando o item aparece. O Hub traduz para <code>shifts</code> no iFood e <code>sold_info_intl</code> na 99Food (até 3 faixas/dia). Omitir ou enviar <code>[]</code> libera em todos os horários da loja.
+          </p>
+          <p style={{ margin: 0, fontSize: 13 }}>
+            <strong>Limite da 99Food:</strong> a plataforma aceita no máximo <strong>1 leitura e 1 envio de cardápio por minuto por loja</strong> (regra da própria 99Food); o Hub enfileira automaticamente e o retorno assíncrono chega via webhook <code>uploadMenuTaskStatus</code>.
+          </p>
+          <p style={{ margin: 0, fontSize: 13 }}>
             <strong>Pizza no iFood:</strong> por padrão entra como item na categoria enviada; <code>formatoIfood: "PIZZA"</code> publica a pizza nativa em seção própria.
           </p>
           <p style={{ margin: 0, fontSize: 13 }}>
