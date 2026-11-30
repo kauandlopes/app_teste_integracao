@@ -139,7 +139,27 @@ export function normalizarProduto(entrada: any): ProdutoErp {
   if (foto.length > LIMITE_FOTO) falha('Foto muito grande. Use uma imagem menor que 700 KB.');
   const tipo: ProdutoErp['tipo'] = entrada?.tipo === 'PIZZA' ? 'PIZZA' : entrada?.tipo === 'COMBO' ? 'COMBO' : 'SIMPLES';
   const listaGrupos = grupos(entrada?.grupos, new Set([codigoProduto]));
-  const base = { codigo: codigoProduto, nome: titulo, categoria, descricao, tipo, disponivel: entrada?.disponivel !== false, foto, grupos: listaGrupos };
+  const horariosBrutos = Array.isArray(entrada?.horarios)
+    ? entrada.horarios
+        .map((d: any) => ({
+          dia: Math.floor(Number(d?.dia)),
+          faixas: lista(d?.faixas)
+            .map((f: any) => ({ inicio: String(f?.inicio ?? '').trim(), fim: String(f?.fim ?? '').trim() }))
+            .filter((f) => f.inicio && f.fim),
+        }))
+        .filter((d: { dia: number; faixas: { inicio: string; fim: string }[] }) => d.dia >= 1 && d.dia <= 7 && d.faixas.length > 0)
+    : [];
+  const base = {
+    codigo: codigoProduto,
+    nome: titulo,
+    categoria,
+    descricao,
+    tipo,
+    disponivel: entrada?.disponivel !== false,
+    foto,
+    grupos: listaGrupos,
+    ...(horariosBrutos.length ? { horarios: horariosBrutos } : {}),
+  };
 
   if (tipo === 'PIZZA') {
     // O preco da pizza (e o preco por plataforma) vem dos tamanhos

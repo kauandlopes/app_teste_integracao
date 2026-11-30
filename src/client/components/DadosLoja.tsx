@@ -471,73 +471,233 @@ function EditorSemana({ semana, revisado, mudar }: { semana: Semana; revisado: b
   }
 
   const fechados = DIAS.filter((_, i) => !semana[i].length);
+  const [mostrarModelos, setMostrarModelos] = useState(false);
+  const [aplicarAberto, setAplicarAberto] = useState(false);
+  const [aplicarInicio, setAplicarInicio] = useState('11:00');
+  const [aplicarFim, setAplicarFim] = useState('23:00');
+  const [aplicarDias, setAplicarDias] = useState<number[]>([0, 1, 2, 3, 4]);
+  const hojeIdx = (new Date().getDay() + 6) % 7;
+
+  const paraMinutos = (h: string) => {
+    const [hh, mm] = h.split(':').map(Number);
+    return Number.isFinite(hh) && Number.isFinite(mm) ? Math.min(1440, Math.max(0, hh * 60 + mm)) : 0;
+  };
+  const duracaoMin = (f: { inicio: string; fim: string }) => {
+    if (f.inicio.length < 4 || f.fim.length < 4) return 0;
+    const ini = paraMinutos(f.inicio);
+    const fim = f.fim === '24:00' ? 1440 : paraMinutos(f.fim);
+    return fim > ini ? fim - ini : 1440 - ini + fim;
+  };
+  const formatarDuracao = (min: number) => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`;
+  const formatarHorasDec = (min: number) => `${(min / 60).toFixed(1).replace('.', ',')} h`;
+
+  const aplicarPadrao = (faixas: HorarioDia['faixas'], rotulo: string) => {
+    const depois = semana.map(() => faixas.map((x) => ({ ...x })));
+    setCopia({ texto: `Modelo "${rotulo}" aplicado na semana inteira.`, antes: semana, depois });
+    mudar(depois);
+    setMostrarModelos(false);
+  };
+
+  const aplicarEmVariosDias = () => {
+    if (!aplicarDias.length) return;
+    const ini = normalizarHora(aplicarInicio);
+    const fim = normalizarHora(aplicarFim);
+    const depois = semana.map((f, i) => (aplicarDias.includes(i) ? [{ inicio: ini, fim }] : f));
+    setCopia({ texto: `Turno ${ini}–${fim} aplicado em ${aplicarDias.map((d) => DIAS[d]).join(', ')}.`, antes: semana, depois });
+    mudar(depois);
+    setAplicarAberto(false);
+  };
+
+  const diasAbertos = semana.filter((f) => f.length > 0).length;
+  const totalMinSemana = semana.reduce((acc, faixas) => acc + faixas.reduce((s, f) => s + duracaoMin(f), 0), 0);
 
   return (
-    <>
-      {semana.map((faixas, dia) => {
-        const completo = faixas.every((f) => f.inicio.length >= 4 && f.fim.length >= 4);
-        const erro = revisado || completo ? erroDoDia(faixas) : '';
-        return (
-          <div className="dia-horario" key={DIAS[dia]}>
-            <div className="dia-nome">
-              <strong>{DIAS[dia]}</strong>
-              <label className="chave">
-                <input type="checkbox" aria-label={`${DIAS[dia]} aberto`} checked={faixas.length > 0} onChange={(e) => abrirOuFechar(dia, e.target.checked)} />
-                Aberto
+    <div className="pilha" style={{ gap: 12 }}>
+      <div className="linha" style={{ justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
+        <div>
+          <strong style={{ fontSize: 15, display: 'block' }}>Horários da semana</strong>
+          <span className="suave" style={{ fontSize: 12 }}>
+            Aberta {diasAbertos} {diasAbertos === 1 ? 'dia' : 'dias'} · {formatarHorasDec(totalMinSemana)} por semana
+          </span>
+        </div>
+        <div className="linha" style={{ gap: 6 }}>
+          <button type="button" className="btn btn-sm" onClick={() => { setMostrarModelos((v) => !v); setAplicarAberto(false); }}>
+            Modelos
+          </button>
+          <button type="button" className="btn btn-sm" onClick={() => { setAplicarAberto((v) => !v); setMostrarModelos(false); }}>
+            Aplicar a vários dias
+          </button>
+        </div>
+      </div>
+
+      {mostrarModelos ? (
+        <div className="card linha" style={{ flexWrap: 'wrap', gap: 6, padding: 10 }}>
+          <span className="field-label">Escolher modelo:</span>
+          <button type="button" className="btn btn-sm" onClick={() => aplicarPadrao([{ inicio: '11:00', fim: '23:00' }], 'Padrão 11h–23h')}>
+            Padrão (11:00–23:00)
+          </button>
+          <button type="button" className="btn btn-sm" onClick={() => aplicarPadrao([{ inicio: '11:00', fim: '14:30' }, { inicio: '18:00', fim: '23:00' }], 'Almoço + Jantar')}>
+            Almoço + Jantar
+          </button>
+          <button type="button" className="btn btn-sm" onClick={() => aplicarPadrao([{ inicio: '18:00', fim: '23:59' }], 'Noturno 18h–23:59')}>
+            Noturno (18:00–23:59)
+          </button>
+          <button type="button" className="btn btn-sm" onClick={() => aplicarPadrao([{ inicio: '00:00', fim: '23:59' }], '24h')}>
+            24h (00:00–23:59)
+          </button>
+          <button type="button" className="btn btn-sm btn-danger" onClick={() => aplicarPadrao([], 'Fechar semana')}>
+            Fechar semana
+          </button>
+        </div>
+      ) : null}
+
+      {aplicarAberto ? (
+        <div className="card pilha" style={{ padding: 10, gap: 8 }}>
+          <div className="linha" style={{ flexWrap: 'wrap', gap: 8 }}>
+            <span className="field-label">Turno:</span>
+            <input className="input input-sm" style={{ width: 72 }} value={aplicarInicio} maxLength={5} onChange={(e) => setAplicarInicio(e.target.value)} />
+            <span className="suave">às</span>
+            <input className="input input-sm" style={{ width: 72 }} value={aplicarFim} maxLength={5} onChange={(e) => setAplicarFim(e.target.value)} />
+            <button type="button" className="btn btn-sm btn-primary" onClick={aplicarEmVariosDias}>
+              Aplicar nos dias marcados
+            </button>
+          </div>
+          <div className="linha" style={{ flexWrap: 'wrap', gap: 8 }}>
+            {DIAS.map((nome, idx) => (
+              <label className="chave" key={nome} style={{ fontSize: 12 }}>
+                <input
+                  type="checkbox"
+                  checked={aplicarDias.includes(idx)}
+                  onChange={(e) => setAplicarDias(e.target.checked ? [...aplicarDias, idx] : aplicarDias.filter((d) => d !== idx))}
+                />
+                {nome.slice(0, 3)}
               </label>
-            </div>
-            <div className="pilha">
-              {faixas.map((f, i) => (
-                <div className="faixa" key={i}>
-                  {(['inicio', 'fim'] as const).map((campo) => (
-                    <React.Fragment key={campo}>
-                      {campo === 'fim' ? <span className="suave">às</span> : null}
-                      <input
-                        className="input input-sm"
-                        aria-label={`${DIAS[dia]}, ${campo === 'inicio' ? 'início' : 'fim'}`}
-                        aria-invalid={!!erro}
-                        inputMode="numeric"
-                        placeholder={campo === 'inicio' ? '11:00' : '23:00'}
-                        maxLength={5}
-                        value={f[campo]}
-                        onChange={(e) => mudarHora(dia, i, { [campo]: e.target.value })}
-                        onBlur={() => {
-                          const completa = normalizarHora(f[campo]);
-                          if (completa !== f[campo]) mudarHora(dia, i, { [campo]: completa });
-                        }}
-                      />
-                    </React.Fragment>
-                  ))}
-                  <button type="button" className="btn btn-sm btn-danger" onClick={() => mudarDia(dia, faixas.filter((_, j) => j !== i))}>
-                    Remover
-                  </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: 8 }}>
+        {semana.map((faixas, dia) => {
+          const completo = faixas.every((f) => f.inicio.length >= 4 && f.fim.length >= 4);
+          const erro = revisado || completo ? erroDoDia(faixas) : '';
+          const minDia = faixas.reduce((s, f) => s + duracaoMin(f), 0);
+          const ehHoje = dia === hojeIdx;
+          return (
+            <div
+              key={DIAS[dia]}
+              style={{
+                border: ehHoje ? '1px solid #ef4444' : '1px solid var(--borda, #e5e7eb)',
+                borderRadius: 10,
+                background: 'var(--card, #fff)',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+              }}
+            >
+              <div style={{ padding: '10px 10px 8px', background: ehHoje ? '#fef2f2' : 'transparent', borderBottom: '1px solid var(--borda, #f3f4f6)' }}>
+                <div className="linha" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
+                  <div className="linha" style={{ gap: 4, alignItems: 'center' }}>
+                    <strong style={{ fontSize: 13 }}>{DIAS[dia]}</strong>
+                    {ehHoje ? <span style={{ fontSize: 10, fontWeight: 700, background: '#dc2626', color: '#fff', padding: '1px 5px', borderRadius: 4 }}>HOJE</span> : null}
+                  </div>
+                  <input
+                    type="checkbox"
+                    aria-label={`${DIAS[dia]} aberto`}
+                    checked={faixas.length > 0}
+                    onChange={(e) => abrirOuFechar(dia, e.target.checked)}
+                    style={{ accentColor: '#dc2626', cursor: 'pointer' }}
+                  />
                 </div>
-              ))}
-              <div className="linha">
-                {!faixas.length ? <span className="observacao">Fechado o dia todo</span> : null}
-                {faixas.length && faixas.length < 10 ? (
-                  <button type="button" className="btn btn-sm" onClick={() => mudarDia(dia, [...faixas, { inicio: '', fim: '' }])}>
-                    Adicionar faixa
+                <div className="linha" style={{ justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
+                  <span className="suave" style={{ fontSize: 11 }}>
+                    {faixas.length ? `${faixas.length} ${faixas.length === 1 ? 'turno' : 'turnos'} · ${formatarHorasDec(minDia)}` : 'Fechado'}
+                  </span>
+                  <select
+                    className="select input-sm"
+                    aria-label={`Copiar ${DIAS[dia]} para`}
+                    value=""
+                    onChange={(e) => copiar(dia, e.target.value)}
+                    style={{ width: 28, padding: '0 2px', fontSize: 11, height: 22 }}
+                    title="Copiar dia para..."
+                  >
+                    <option value="">...</option>
+                    {COPIAS.filter(([v]) => v !== String(dia)).map(([v, nome]) => (
+                      <option key={v} value={v}>
+                        Copiar para {nome}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="pilha" style={{ padding: 8, gap: 6, flex: 1 }}>
+                {!faixas.length ? (
+                  <span className="suave" style={{ fontSize: 11, textAlign: 'center', padding: '12px 4px' }}>
+                    Fechado o dia todo
+                  </span>
+                ) : null}
+                {faixas.map((f, i) => (
+                  <div key={i} style={{ border: '1px solid var(--borda, #e5e7eb)', borderRadius: 8, padding: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div className="linha" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: 11, fontWeight: 600 }}>Turno {i + 1}</span>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ padding: '1px 5px', fontSize: 11, color: '#dc2626' }}
+                        onClick={() => mudarDia(dia, faixas.filter((_, j) => j !== i))}
+                        title="Remover turno"
+                      >
+                        ×
+                      </button>
+                    </div>
+                    <div className="linha" style={{ gap: 4, alignItems: 'center' }}>
+                      {(['inicio', 'fim'] as const).map((campo) => (
+                        <React.Fragment key={campo}>
+                          {campo === 'fim' ? <span className="suave" style={{ fontSize: 11 }}>-</span> : null}
+                          <input
+                            className="input input-sm"
+                            style={{ width: '100%', minWidth: 0, textAlign: 'center', padding: '3px 4px', fontSize: 12 }}
+                            aria-label={`${DIAS[dia]}, ${campo === 'inicio' ? 'início' : 'fim'}`}
+                            aria-invalid={!!erro}
+                            inputMode="numeric"
+                            placeholder={campo === 'inicio' ? '11:00' : '23:00'}
+                            maxLength={5}
+                            value={f[campo]}
+                            onChange={(e) => mudarHora(dia, i, { [campo]: e.target.value })}
+                            onBlur={() => {
+                              const completa = normalizarHora(f[campo]);
+                              if (completa !== f[campo]) mudarHora(dia, i, { [campo]: completa });
+                            }}
+                          />
+                        </React.Fragment>
+                      ))}
+                    </div>
+                    <span className="suave" style={{ fontSize: 10 }}>
+                      {duracaoMin(f) > 0 ? formatarDuracao(duracaoMin(f)) : 'Informe o horário'}
+                    </span>
+                  </div>
+                ))}
+                {faixas.length < 10 ? (
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    style={{ marginTop: 'auto', width: '100%', fontSize: 11, borderStyle: 'dashed' }}
+                    onClick={() => mudarDia(dia, [...faixas, { inicio: faixas.length ? '18:00' : '11:00', fim: '23:00' }])}
+                  >
+                    + Adicionar turno
                   </button>
                 ) : null}
-                <select className="select input-sm copiar-dia" aria-label={`Copiar ${DIAS[dia]} para`} value="" onChange={(e) => copiar(dia, e.target.value)}>
-                  <option value="">Copiar para...</option>
-                  {COPIAS.filter(([v]) => v !== String(dia)).map(([v, nome]) => (
-                    <option key={v} value={v}>
-                      {nome}
-                    </option>
-                  ))}
-                </select>
+                {erro ? (
+                  <span className="observacao" role="alert" style={{ fontSize: 11 }}>
+                    {erro}
+                  </span>
+                ) : null}
               </div>
-              {erro ? (
-                <span className="observacao" role="alert">
-                  {DIAS[dia]}: {erro}
-                </span>
-              ) : null}
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
       {copia && copia.depois === semana ? (
         <div className="banner linha" role="status">
           <span style={{ flex: 1, minWidth: 200 }}>{copia.texto}</span>
@@ -558,7 +718,7 @@ function EditorSemana({ semana, revisado, mudar }: { semana: Semana; revisado: b
       ) : fechados.length ? (
         <div className="banner banner-warn">Ao enviar, a loja fica fechada em: {fechados.join(', ')}.</div>
       ) : null}
-    </>
+    </div>
   );
 }
 

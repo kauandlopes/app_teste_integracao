@@ -64,6 +64,10 @@ interface Form {
   bordaObrigatoria: boolean;
   precoPorTamanho: boolean;
   pizzaNativa: boolean;
+  restringirTurnos: boolean;
+  turnosDias: number[];
+  turnoInicio: string;
+  turnoFim: string;
 }
 
 const aleatorio = () => Math.random().toString(36).slice(2, 8).toUpperCase();
@@ -111,9 +115,14 @@ function paraForm(p: ProdutoErp | null, tipo: ProdutoErp['tipo']): Form {
       bordas: [],
       bordaObrigatoria: false,
       precoPorTamanho: false,
-      pizzaNativa: false,
+      pizzaNativa: tipo === 'PIZZA',
+      restringirTurnos: false,
+      turnosDias: [1, 2, 3, 4, 5, 6, 7],
+      turnoInicio: '11:00',
+      turnoFim: '14:30',
     };
   }
+  const primeiraFaixa = p.horarios?.[0]?.faixas?.[0];
   return {
     codigo: p.codigo,
     nome: p.nome,
@@ -141,6 +150,10 @@ function paraForm(p: ProdutoErp | null, tipo: ProdutoErp['tipo']): Form {
     bordaObrigatoria: p.pizza?.bordaObrigatoria ?? false,
     precoPorTamanho: !!p.pizza?.sabores.some((s) => s.acrescimoPorTamanho && Object.keys(s.acrescimoPorTamanho).length),
     pizzaNativa: p.formatoIfood === 'PIZZA',
+    restringirTurnos: !!(p.horarios && p.horarios.length),
+    turnosDias: p.horarios?.length ? p.horarios.map((h) => h.dia) : [1, 2, 3, 4, 5, 6, 7],
+    turnoInicio: primeiraFaixa?.inicio ?? '11:00',
+    turnoFim: primeiraFaixa?.fim ?? '14:30',
   };
 }
 
@@ -158,6 +171,9 @@ function paraProduto(f: Form) {
     disponivel: f.disponivel,
     foto: f.foto,
     ...(f.tipo === 'PIZZA' && f.pizzaNativa ? { formatoIfood: 'PIZZA' as const } : {}),
+    ...(f.restringirTurnos && f.turnosDias.length && f.turnoInicio && f.turnoFim
+      ? { horarios: [...f.turnosDias].sort((a, b) => a - b).map((dia) => ({ dia, faixas: [{ inicio: f.turnoInicio, fim: f.turnoFim }] })) }
+      : {}),
     grupos: f.grupos.map((g) => ({ codigo: g.codigo, nome: g.nome, min: Number(g.min), max: Number(g.max), opcoes: g.opcoes.map(opcao) })),
     pizza:
       f.tipo === 'PIZZA'
@@ -638,6 +654,53 @@ export function EditorProduto({
             <button type="button" className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => mudar({ grupos: [...f.grupos, grupoNovo(ehCombo)] })}>
               Adicionar grupo
             </button>
+          </section>
+
+          <section className="secao">
+            <label className="chave" style={{ alignSelf: 'flex-start' }}>
+              <input type="checkbox" checked={f.restringirTurnos} onChange={(e) => mudar({ restringirTurnos: e.target.checked })} />
+              Restringir venda por turno / horário (iFood e 99Food)
+            </label>
+            {f.restringirTurnos ? (
+              <div className="card pilha" style={{ padding: 10, gap: 8 }}>
+                <div className="linha" style={{ flexWrap: 'wrap', gap: 6 }}>
+                  <span className="field-label">Modelos:</span>
+                  <button type="button" className="btn btn-sm" onClick={() => mudar({ turnosDias: [1, 2, 3, 4, 5], turnoInicio: '11:00', turnoFim: '14:30' })}>
+                    Almoço (Seg–Sex)
+                  </button>
+                  <button type="button" className="btn btn-sm" onClick={() => mudar({ turnosDias: [1, 2, 3, 4, 5, 6, 7], turnoInicio: '18:00', turnoFim: '23:00' })}>
+                    Jantar (Todos os dias)
+                  </button>
+                  <button type="button" className="btn btn-sm" onClick={() => mudar({ turnosDias: [6, 7], turnoInicio: '11:00', turnoFim: '23:00' })}>
+                    Fim de semana
+                  </button>
+                </div>
+                <div className="linha" style={{ flexWrap: 'wrap', gap: 8 }}>
+                  <span className="field-label">Horário:</span>
+                  <input className="input input-sm" style={{ width: 72 }} maxLength={5} placeholder="11:00" value={f.turnoInicio} onChange={(e) => mudar({ turnoInicio: e.target.value })} />
+                  <span className="suave">às</span>
+                  <input className="input input-sm" style={{ width: 72 }} maxLength={5} placeholder="14:30" value={f.turnoFim} onChange={(e) => mudar({ turnoFim: e.target.value })} />
+                </div>
+                <div className="linha" style={{ flexWrap: 'wrap', gap: 8 }}>
+                  {(['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'] as const).map((nome, idx) => {
+                    const dia = idx + 1;
+                    return (
+                      <label className="chave" key={nome} style={{ fontSize: 12 }}>
+                        <input
+                          type="checkbox"
+                          checked={f.turnosDias.includes(dia)}
+                          onChange={(e) => mudar({ turnosDias: e.target.checked ? [...f.turnosDias, dia] : f.turnosDias.filter((d) => d !== dia) })}
+                        />
+                        {nome}
+                      </label>
+                    );
+                  })}
+                </div>
+                <span className="suave" style={{ fontSize: 11 }}>
+                  No iFood envia via shifts do item; na 99Food envia via sold_info_intl (até 3 faixas por dia). Desmarcar volta a vender em todos os horários da loja.
+                </span>
+              </div>
+            ) : null}
           </section>
         </div>
 

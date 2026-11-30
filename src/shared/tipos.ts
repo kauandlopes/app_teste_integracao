@@ -245,6 +245,8 @@ export interface ProdutoErp {
   pizza: PizzaProduto | null;
   /** So para pizza. Ausente = item na categoria com grupos de escolha (padrao do Hub). PIZZA = nativa do iFood, em secao propria. */
   formatoIfood?: 'PIZZA';
+  /** Turnos/horarios de venda do item (dia 1 = segunda ... 7 = domingo). Ausente = vende em todos os horarios da loja. */
+  horarios?: HorarioDia[];
 }
 
 export type EstadoCanal = 'PUBLICADO' | 'PROCESSANDO' | 'REMOVIDO' | 'ERRO' | 'SEM_LOJA';
