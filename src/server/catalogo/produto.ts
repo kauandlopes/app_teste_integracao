@@ -98,11 +98,20 @@ function pizza(entrada: any): PizzaProduto {
     const rotulo = nome(s.nome, `Sabor ${i + 1}`);
     const porTamanho: Record<string, number> = {};
     for (const [chave, v] of Object.entries(s.acrescimoPorTamanho ?? {})) porTamanho[chave] = preco(v, `Sabor ${rotulo}`);
+    const porTamanhoPlat: Record<string, Record<string, number>> = {};
+    for (const canal of ['IFOOD', '99FOOD'] as const) {
+      const mapa = s.acrescimoPorTamanhoPlataforma?.[canal];
+      if (!mapa || typeof mapa !== 'object') continue;
+      const convertido: Record<string, number> = {};
+      for (const [chave, v] of Object.entries(mapa)) convertido[chave] = preco(v, `Sabor ${rotulo} (${canal})`);
+      if (Object.keys(convertido).length) porTamanhoPlat[canal] = convertido;
+    }
     return {
       codigo: codigo(s.codigo, `SAB-${rotulo}`, usados, rotulo),
       nome: rotulo,
       acrescimo: preco(s.acrescimo, `Sabor ${rotulo}`),
       ...(Object.keys(porTamanho).length ? { acrescimoPorTamanho: porTamanho } : {}),
+      ...(Object.keys(porTamanhoPlat).length ? { acrescimoPorTamanhoPlataforma: porTamanhoPlat } : {}),
       disponivel: s.disponivel !== false,
       ...porPlataforma(s.precosPlataforma, `Sabor ${rotulo}`),
     };

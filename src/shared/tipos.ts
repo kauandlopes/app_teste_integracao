@@ -209,6 +209,7 @@ export interface SaborPizza {
   nome: string;
   acrescimo: number;
   acrescimoPorTamanho?: Record<string, number>;
+  acrescimoPorTamanhoPlataforma?: Partial<Record<'IFOOD' | '99FOOD', Record<string, number>>>;
   disponivel: boolean;
 }
 

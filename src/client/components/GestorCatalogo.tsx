@@ -278,28 +278,84 @@ export function GestorCatalogo({
                   )}
 
                   {aberto === p.codigo
-                    ? listas.map((l) => (
-                        <div className="grupo-espelho" key={l.titulo}>
-                          <div className="field-label">{l.titulo}</div>
-                          {l.opcoes.map((o) => (
-                            <div className="linha linha-espelho" key={o.codigo}>
-                              <span style={{ flex: 1, minWidth: 140 }}>
-                                {o.nome} <span className="suave">· {o.codigo}</span>
-                              </span>
-                              {'porTamanho' in o && o.porTamanho ? (
-                                <span className="suave">preço por tamanho (editar o produto)</span>
-                              ) : (
-                                <PrecoEditavel valor={o.valor} desabilitado={!!ocupado} aoSalvar={(preco) => mudarPreco(o.codigo, o.nome, o.valor, preco, () => erpApi.ajustarOpcao(p.codigo, o.codigo, { preco }))} />
-                              )}
-                              <BotaoDisponivel
-                                disponivel={o.disponivel}
-                                desabilitado={!!ocupado}
-                                aoClicar={() => mudarDisponivel(o.codigo, o.nome, o.disponivel, () => erpApi.ajustarOpcao(p.codigo, o.codigo, { disponivel: !o.disponivel }))}
-                              />
+                    ? (
+                      <>
+                        {listas.map((l) => (
+                          <div className="grupo-espelho" key={l.titulo}>
+                            <div className="field-label">{l.titulo}</div>
+                            {l.opcoes.map((o) => (
+                              <div className="linha linha-espelho" key={o.codigo}>
+                                <span style={{ flex: 1, minWidth: 140 }}>
+                                  {o.nome} <span className="suave">· {o.codigo}</span>
+                                </span>
+                                {'porTamanho' in o && o.porTamanho ? (
+                                  <span className="suave">preço por tamanho (editar o produto)</span>
+                                ) : (
+                                  <PrecoEditavel valor={o.valor} desabilitado={!!ocupado} aoSalvar={(preco) => mudarPreco(o.codigo, o.nome, o.valor, preco, () => erpApi.ajustarOpcao(p.codigo, o.codigo, { preco }))} />
+                                )}
+                                <BotaoDisponivel
+                                  disponivel={o.disponivel}
+                                  desabilitado={!!ocupado}
+                                  aoClicar={() => mudarDisponivel(o.codigo, o.nome, o.disponivel, () => erpApi.ajustarOpcao(p.codigo, o.codigo, { disponivel: !o.disponivel }))}
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        ))}
+                        {p.pizza && p.pizza.tamanhos.some((t) => t.maxSabores >= 2) ? (
+                          <div className="grupo-espelho">
+                            <div className="field-label">Grade de combinações (prévia automática: iFood cobra o sabor mais caro, 99Food soma e nunca fica abaixo dele)</div>
+                            <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
+                              <thead>
+                                <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--border)' }}>
+                                  <th style={{ padding: '4px 6px' }}>Tamanho</th>
+                                  <th style={{ padding: '4px 6px' }}>Combinação de sabores</th>
+                                  <th style={{ padding: '4px 6px' }}>iFood (maior sabor*)</th>
+                                  <th style={{ padding: '4px 6px' }}>99Food (soma)</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {p.pizza.tamanhos.filter((t) => t.maxSabores >= 2).flatMap((t) => {
+                                  const baseIf = t.precosPlataforma?.IFOOD ?? t.preco;
+                                  const base99 = t.precosPlataforma?.['99FOOD'] ?? t.preco;
+                                  const precoSab = (s: NonNullable<typeof p.pizza>['sabores'][number], canal: 'IFOOD' | '99FOOD') => {
+                                    const base = canal === 'IFOOD' ? baseIf : base99;
+                                    const acr = s.acrescimoPorTamanhoPlataforma?.[canal]?.[t.codigo] ?? s.precosPlataforma?.[canal] ?? s.acrescimoPorTamanho?.[t.codigo] ?? s.acrescimo;
+                                    return Math.round((base + acr) * 100) / 100;
+                                  };
+                                  const sab = p.pizza!.sabores;
+                                  // Mesma regra do Hub (precoPorFracao): a 99Food soma os sabores, entao cada um vai com
+                                  // preco / sabores + (sabores - 1) x (mais caro - mais barato) / sabores^2, para cima no centavo.
+                                  const cheios99 = sab.map((s) => precoSab(s, '99FOOD'));
+                                  const amp99 = Math.round((Math.max(...cheios99) - Math.min(...cheios99)) * 100);
+                                  const n = t.maxSabores;
+                                  const fracao99 = (s: typeof sab[number]) => Math.ceil(Math.round(precoSab(s, '99FOOD') * 100) / n + ((n - 1) * amp99) / n ** 2 - 1e-9) / 100;
+                                  const pares: Array<[typeof sab[number], typeof sab[number]]> = [];
+                                  for (let i = 0; i < Math.min(sab.length, 6); i++) {
+                                    for (let j = i; j < Math.min(sab.length, 6); j++) pares.push([sab[i], sab[j]]);
+                                  }
+                                  return pares.slice(0, 8).map(([a, b]) => {
+                                    const ifood = Math.max(precoSab(a, 'IFOOD'), precoSab(b, 'IFOOD'));
+                                    const n99 = Math.round((fracao99(a) + fracao99(b)) * 100) / 100;
+                                    return (
+                                      <tr key={`${t.codigo}-${a.codigo}-${b.codigo}`} style={{ borderBottom: '1px solid var(--border)' }}>
+                                        <td style={{ padding: '4px 6px' }}>{t.nome}</td>
+                                        <td style={{ padding: '4px 6px' }}>{a.nome} + {b.nome}</td>
+                                        <td style={{ padding: '4px 6px', fontWeight: 600 }}>{formatarMoeda(ifood)}</td>
+                                        <td style={{ padding: '4px 6px', fontWeight: 600 }}>{formatarMoeda(n99)}</td>
+                                      </tr>
+                                    );
+                                  });
+                                })}
+                              </tbody>
+                            </table>
+                            <div className="suave" style={{ marginTop: 6 }}>
+                              * O iFood só cobra o sabor mais caro com "Cobrar pela parte de maior preço" ativo na loja (Portal do Parceiro, Cardápio, configuração de pizza com mais de um sabor). Sem isso, o iFood soma os sabores. A 99Food não tem essa opção: o total nunca fica abaixo do sabor mais caro e passa dele no máximo metade da diferença entre o sabor mais caro e o mais barato do tamanho.
                             </div>
-                          ))}
-                        </div>
-                      ))
+                          </div>
+                        ) : null}
+                      </>
+                    )
                     : null}
                 </div>
               );

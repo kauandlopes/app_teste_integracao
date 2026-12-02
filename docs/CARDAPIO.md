@@ -81,8 +81,17 @@ Cuidados (aplicados pelo ERP):
   é mantida na plataforma.
 - Categoria é obrigatória. É casada pelo nome (sem diferenciar maiúsculas, acentos e espaços) e criada na plataforma
   em que não existir. Só a pizza nativa do iFood ignora a categoria e ganha uma seção com o nome do produto.
-- Acréscimo de sabor diferente por tamanho publica um item por tamanho na 99Food e no iFood em itens. Com mais de um
-  sabor, os acréscimos são somados.
+- Acréscimo de sabor diferente por tamanho publica um item por tamanho na 99Food e no iFood em itens.
+- Meia a meia (tamanho com `maxSabores` 2 ou mais), cobrando o sabor mais caro:
+  - iFood (`formatoIfood: "PIZZA"`): cada sabor vai com o preço cheio do tamanho e só a divisão cheia (pizza inteira =
+    meia X + meia X). O iFood só cobra o sabor mais caro com "Cobrar pela parte de maior preço" ativo na loja (Portal do
+    Parceiro, Cardápio, configuração de pizza com mais de um sabor). A API não escolhe isso; sem a opção, o iFood soma.
+    Confirmado na Popoll's em 02/12/2026: Brocólove + Calabrex Plus (8 Fatias) = R$ 89,99.
+  - 99Food e iFood em itens (sempre somam): cada sabor custa `preço / n + (n − 1) × (mais caro − mais barato) / n²`,
+    para cima no centavo. Nenhuma combinação fica abaixo do sabor mais caro; a sobra máxima é a diferença entre o mais
+    caro e o mais barato dividida por `n`. Ex. (8 Fatias, de R$ 49,99 a R$ 77,99): Brocólove + Queijudinha Econômica
+    = R$ 76,50 (Brocólove R$ 74,99); Calabrex Plus + Pepperoni = R$ 78,00 (R$ 77,99).
+  - A grade de combinações do catálogo mostra o total de cada par nos dois canais.
 - Reenviar uma pizza publicada como nativa exclui a antiga e publica no formato atual; uma seção que sobrar vazia só
   sai pelo portal do iFood.
 - O iFood demora alguns segundos para refletir uma leitura depois de uma escrita.

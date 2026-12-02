@@ -316,7 +316,7 @@ Authorization: Bearer {tokenConexao_hubi}`}
             <strong>Limite da 99Food:</strong> a plataforma aceita no máximo <strong>1 leitura e 1 envio de cardápio por minuto por loja</strong> (regra da própria 99Food); o Hub enfileira automaticamente e o retorno assíncrono chega via webhook <code>uploadMenuTaskStatus</code>.
           </p>
           <p style={{ margin: 0, fontSize: 13 }}>
-            <strong>Pizza no iFood:</strong> por padrão entra como item na categoria enviada; <code>formatoIfood: "PIZZA"</code> publica a pizza nativa em seção própria.
+            <strong>Pizza meia a meia (sabor mais caro):</strong> por padrão a pizza entra no iFood como item na categoria enviada; com <code>formatoIfood: "PIZZA"</code> vira pizza nativa, e o Hub manda cada sabor com o preço cheio do tamanho. O iFood só cobra o sabor mais caro se a loja ativar <em>Cobrar pela parte de maior preço</em> no Portal do Parceiro (Cardápio, configuração de pizza com mais de um sabor); a API não escolhe isso, e sem a opção o iFood soma os sabores. A 99Food não tem pizza nativa nem essa opção e sempre soma: o Hub gera 1 item por tamanho (preço 0, escolha exatamente <code>maxSabores</code>) e cada sabor custa <code>preço / n + (n − 1) × (mais caro − mais barato) / n²</code>, arredondado para cima. Assim nenhuma combinação fica abaixo do sabor mais caro (ex.: 8 Fatias, Brocólove R$ 74,99 + Queijudinha Econômica = R$ 76,50). Use <code>acrescimoPorTamanhoPlataforma</code> nos sabores quando o acréscimo variar por tamanho e por canal (ex.: <code>+15%</code> no iFood).
           </p>
           <p style={{ margin: 0, fontSize: 13 }}>
             <strong>Combo:</strong> <code>tipo: "COMBO"</code>, preço no produto e um grupo por etapa (o primeiro é o principal).

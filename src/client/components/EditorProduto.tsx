@@ -42,6 +42,7 @@ interface Sabor {
   nome: string;
   acrescimo: string;
   porTamanho: Record<string, string>;
+  porTamanhoPlataforma: Partial<Record<'IFOOD' | '99FOOD', Record<string, string>>>;
   disponivel: boolean;
 }
 interface Form {
@@ -74,7 +75,7 @@ const aleatorio = () => Math.random().toString(36).slice(2, 8).toUpperCase();
 const dinheiro = (n: number) => String(n).replace('.', ',');
 const opcaoVazia = (): Opcao => ({ nome: '', preco: '0', disponivel: true, precos: {} });
 const tamanhoNovo = (): Tamanho => ({ codigo: `TAM-${aleatorio()}`, nome: '', preco: '', pedacos: '8', maxSabores: '2', disponivel: true, precos: {} });
-const saborNovo = (): Sabor => ({ nome: '', acrescimo: '0', porTamanho: {}, disponivel: true, precos: {} });
+const saborNovo = (): Sabor => ({ nome: '', acrescimo: '0', porTamanho: {}, porTamanhoPlataforma: {}, disponivel: true, precos: {} });
 const grupoNovo = (combo: boolean): Grupo => ({ nome: '', min: combo ? '1' : '0', max: '1', opcoes: [opcaoVazia()] });
 
 const paraTexto = (p?: PrecosPlataforma): Precos => Object.fromEntries(Object.entries(p ?? {}).map(([k, v]) => [k, dinheiro(v)]));
@@ -115,7 +116,7 @@ function paraForm(p: ProdutoErp | null, tipo: ProdutoErp['tipo']): Form {
       bordas: [],
       bordaObrigatoria: false,
       precoPorTamanho: false,
-      pizzaNativa: tipo === 'PIZZA',
+      pizzaNativa: false,
       restringirTurnos: false,
       turnosDias: [1, 2, 3, 4, 5, 6, 7],
       turnoInicio: '11:00',
@@ -131,7 +132,7 @@ function paraForm(p: ProdutoErp | null, tipo: ProdutoErp['tipo']): Form {
     tipo: p.tipo,
     preco: dinheiro(p.preco),
     precos: paraTexto(p.precosPlataforma),
-    porPlataforma: JSON.stringify(p).includes('"precosPlataforma"'),
+    porPlataforma: /"precosPlataforma"|"acrescimoPorTamanhoPlataforma"/.test(JSON.stringify(p)),
     disponivel: p.disponivel,
     foto: p.foto,
     grupos: p.grupos.map((g) => ({ codigo: g.codigo, nome: g.nome, min: String(g.min), max: String(g.max), opcoes: g.opcoes.map(complemento) })),
@@ -142,6 +143,12 @@ function paraForm(p: ProdutoErp | null, tipo: ProdutoErp['tipo']): Form {
         nome: s.nome,
         acrescimo: dinheiro(s.acrescimo),
         porTamanho: Object.fromEntries(Object.entries(s.acrescimoPorTamanho ?? {}).map(([k, v]) => [k, dinheiro(v)])),
+        porTamanhoPlataforma: Object.fromEntries(
+          Object.entries(s.acrescimoPorTamanhoPlataforma ?? {}).map(([canal, mapa]) => [
+            canal,
+            Object.fromEntries(Object.entries(mapa ?? {}).map(([k, v]) => [k, dinheiro(v)])),
+          ]),
+        ),
         disponivel: s.disponivel,
         precos: paraTexto(s.precosPlataforma),
       })) ?? [saborNovo()],
@@ -179,16 +186,32 @@ function paraProduto(f: Form) {
       f.tipo === 'PIZZA'
         ? {
             tamanhos: f.tamanhos.map((t) => ({ codigo: t.codigo, nome: t.nome, preco: valorDigitado(t.preco || '0'), pedacos: Number(t.pedacos) || undefined, maxSabores: Number(t.maxSabores) || 1, disponivel: t.disponivel, ...precos(t.precos) })),
-            sabores: f.sabores.map((s) => ({
-              codigo: s.codigo,
-              nome: s.nome,
-              acrescimo: valorDigitado(s.acrescimo || '0'),
-              disponivel: s.disponivel,
-              ...precos(s.precos),
-              ...(f.precoPorTamanho
-                ? { acrescimoPorTamanho: Object.fromEntries(f.tamanhos.map((t) => [t.codigo, valorDigitado(s.porTamanho[t.codigo] ?? s.acrescimo ?? '0')])) }
-                : {}),
-            })),
+            sabores: f.sabores.map((s) => {
+              const porTamanhoPlat =
+                f.porPlataforma && f.precoPorTamanho
+                  ? Object.fromEntries(
+                      (['IFOOD', '99FOOD'] as const)
+                        .map((canal) => {
+                          const entradas = f.tamanhos
+                            .filter((t) => s.porTamanhoPlataforma[canal]?.[t.codigo]?.trim())
+                            .map((t) => [t.codigo, valorDigitado(s.porTamanhoPlataforma[canal]![t.codigo]!)]);
+                          return entradas.length ? [canal, Object.fromEntries(entradas)] : null;
+                        })
+                        .filter((x): x is ['IFOOD' | '99FOOD', Record<string, number>] => !!x),
+                    )
+                  : {};
+              return {
+                codigo: s.codigo,
+                nome: s.nome,
+                acrescimo: valorDigitado(s.acrescimo || '0'),
+                disponivel: s.disponivel,
+                ...precos(s.precos),
+                ...(f.precoPorTamanho
+                  ? { acrescimoPorTamanho: Object.fromEntries(f.tamanhos.map((t) => [t.codigo, valorDigitado(s.porTamanho[t.codigo] ?? s.acrescimo ?? '0')])) }
+                  : {}),
+                ...(Object.keys(porTamanhoPlat).length ? { acrescimoPorTamanhoPlataforma: porTamanhoPlat } : {}),
+              };
+            }),
             massas: f.massas.map(opcao),
             bordas: f.bordas.map(opcao),
             bordaObrigatoria: f.bordaObrigatoria,
@@ -598,7 +621,39 @@ export function EditorProduto({
                       Remover
                     </button>
                   </div>
-                  {f.porPlataforma ? <CamposPlataforma precos={s.precos} padrao={s.acrescimo} mudar={(precos) => mudar({ sabores: item(f.sabores, i, { precos }) })} /> : null}
+                  {f.porPlataforma ? (
+                    f.precoPorTamanho ? (
+                      <div className="campos-plataforma">
+                        {(['IFOOD', '99FOOD'] as const).map((canal) => (
+                          <div className="linha" key={canal} style={{ gap: 6, flexWrap: 'wrap' }}>
+                            <span className="field-label" style={{ minWidth: 54 }}>{ROTULO_PLATAFORMA[canal]}</span>
+                            {f.tamanhos.map((t) => (
+                              <input
+                                key={t.codigo}
+                                className="input input-sm preco"
+                                inputMode="decimal"
+                                title={`${ROTULO_PLATAFORMA[canal]} — ${t.nome}`}
+                                placeholder={s.porTamanho[t.codigo] ?? (s.acrescimo || '0')}
+                                value={s.porTamanhoPlataforma[canal]?.[t.codigo] ?? ''}
+                                onChange={(e) =>
+                                  mudar({
+                                    sabores: item(f.sabores, i, {
+                                      porTamanhoPlataforma: {
+                                        ...s.porTamanhoPlataforma,
+                                        [canal]: { ...(s.porTamanhoPlataforma[canal] ?? {}), [t.codigo]: e.target.value },
+                                      },
+                                    }),
+                                  })
+                                }
+                              />
+                            ))}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <CamposPlataforma precos={s.precos} padrao={s.acrescimo} mudar={(precos) => mudar({ sabores: item(f.sabores, i, { precos }) })} />
+                    )
+                  ) : null}
                   </div>
                 ))}
                 <button type="button" className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => mudar({ sabores: [...f.sabores, saborNovo()] })}>
