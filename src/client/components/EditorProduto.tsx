@@ -95,20 +95,20 @@ function precosPreenchidos(ligado: boolean, precos: Precos): { precosPlataforma?
   return lista.length ? { precosPlataforma: Object.fromEntries(lista) as PrecosPlataforma } : {};
 }
 
-function paraForm(p: ProdutoErp | null, tipo: ProdutoErp['tipo']): Form {
+function paraForm(p: ProdutoErp | null, tipo: ProdutoErp['tipo'], rascunho?: Partial<ProdutoErp>): Form {
   const complemento = (o: { codigo: string; nome: string; preco: number; disponivel: boolean; precosPlataforma?: PrecosPlataforma }): Opcao => ({ ...o, preco: dinheiro(o.preco), precos: paraTexto(o.precosPlataforma) });
   if (!p) {
     return {
-      codigo: '',
-      nome: '',
-      categoria: tipo === 'PIZZA' ? 'Pizzas' : tipo === 'COMBO' ? 'Combos' : '',
-      descricao: '',
+      codigo: rascunho?.codigo ?? '',
+      nome: rascunho?.nome ?? '',
+      categoria: rascunho?.categoria ?? (tipo === 'PIZZA' ? 'Pizzas' : tipo === 'COMBO' ? 'Combos' : ''),
+      descricao: rascunho?.descricao ?? '',
       tipo,
-      preco: '',
+      preco: rascunho?.preco !== undefined ? dinheiro(rascunho.preco) : '',
       precos: {},
       porPlataforma: false,
-      disponivel: true,
-      foto: '',
+      disponivel: rascunho?.disponivel ?? true,
+      foto: rascunho?.foto ?? '',
       grupos: tipo === 'COMBO' ? [grupoNovo(true)] : [],
       tamanhos: [tamanhoNovo()],
       sabores: [saborNovo()],
@@ -250,10 +250,10 @@ async function prepararFoto(arquivo: File): Promise<string> {
 }
 
 /** Um campo por plataforma; vazio usa o preco padrao. */
-function CamposPlataforma({ precos, padrao, mudar }: { precos: Precos; padrao: string; mudar: (p: Precos) => void }) {
+function CamposPlataforma({ precos, padrao, plataformas = PLATAFORMAS_PRECO, mudar }: { precos: Precos; padrao: string; plataformas?: readonly PlataformaPreco[]; mudar: (p: Precos) => void }) {
   return (
     <div className="linha precos-plataforma">
-      {PLATAFORMAS_PRECO.map((k) => (
+      {plataformas.map((k) => (
         <label className="field" key={k}>
           <span className="field-label">{ROTULO_PLATAFORMA[k]}</span>
           <input className="input input-sm preco" inputMode="decimal" placeholder={padrao || 'padrão'} value={precos[k] ?? ''} onChange={(e) => mudar({ ...precos, [k]: e.target.value })} />
@@ -372,7 +372,9 @@ function ListaOpcoes({ opcoes, mudar, rotulo, porPlataforma }: { opcoes: Opcao[]
 
 export function EditorProduto({
   destinos,
+  plataformasAtivas,
   produto,
+  rascunho,
   tipo,
   categorias,
   categoriasEspelho,
@@ -382,7 +384,9 @@ export function EditorProduto({
 }: {
   /** Lojas vinculadas que recebem o produto. */
   destinos: string[];
+  plataformasAtivas?: string[];
   produto: ProdutoErp | null;
+  rascunho?: Partial<ProdutoErp>;
   tipo: ProdutoErp['tipo'];
   categorias: string[];
   categoriasEspelho: string[];
@@ -390,7 +394,9 @@ export function EditorProduto({
   aoSalvar: () => Promise<void>;
   notificar: (tipo: 'ok' | 'erro', msg: string) => void;
 }) {
-  const [f, setF] = useState<Form>(() => paraForm(produto, tipo));
+  const [f, setF] = useState<Form>(() => paraForm(produto, tipo, rascunho));
+  const [aba, setAba] = useState<'basico' | 'itens' | 'avancado'>('basico');
+  const [abaPizza, setAbaPizza] = useState<'tamanhos' | 'sabores' | 'massas' | 'grupos'>('tamanhos');
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const campoCategoria = useRef<HTMLInputElement>(null);
@@ -399,6 +405,7 @@ export function EditorProduto({
   const item = <T,>(lista: T[], i: number, parte: Partial<T>) => lista.map((x, j) => (j === i ? { ...x, ...parte } : x));
   const ehPizza = f.tipo === 'PIZZA';
   const ehCombo = f.tipo === 'COMBO';
+  const canaisPreco = plataformasAtivas?.length ? PLATAFORMAS_PRECO.filter((p) => plataformasAtivas.includes(p)) : PLATAFORMAS_PRECO;
   const [inicial] = useState(() => JSON.stringify(f));
   const alterado = JSON.stringify(f) !== inicial;
   const descarte = useDescarte(alterado, aoFechar);
@@ -465,11 +472,46 @@ export function EditorProduto({
           </button>
         </div>
 
+        <div className="editor-tabs">
+          <button type="button" className={`editor-tab ${aba === 'basico' ? 'ativa' : ''}`} onClick={() => setAba('basico')}>
+            Básico
+          </button>
+          <button type="button" className={`editor-tab ${aba === 'itens' ? 'ativa' : ''}`} onClick={() => setAba('itens')}>
+            {ehPizza ? `Tamanhos e sabores (${f.tamanhos.length}/${f.sabores.length})` : `Adicionais (${f.grupos.length})`}
+          </button>
+          <button type="button" className={`editor-tab ${aba === 'avancado' ? 'ativa' : ''}`} onClick={() => setAba('avancado')}>
+            Avançado
+          </button>
+        </div>
+
         <div className="modal-body">
           <span className={destinos.length ? 'suave' : 'observacao'}>
             {destinos.length ? `Salvar envia para ${destinos.join(' · ')}.` : 'Nenhuma loja vinculada: o produto fica no ERP até vincular uma loja.'}
           </span>
-          <div className="grid-2">
+          {aba === 'basico' ? (
+            <div className="editor-basico">
+              <div className="editor-foto-box">
+                {f.foto ? (
+                  <img src={f.foto} alt="" className="editor-foto-preview" />
+                ) : (
+                  <div className="editor-foto-vazia">Sem foto</div>
+                )}
+                <label className="btn btn-sm" style={{ textAlign: 'center' }}>
+                  {f.foto ? 'Trocar foto' : 'Adicionar foto'}
+                  <input type="file" accept="image/jpeg,image/png" hidden onChange={(e) => void escolherFoto(e)} />
+                </label>
+                {f.foto ? (
+                  <button type="button" className="btn btn-sm" onClick={() => mudar({ foto: '' })}>
+                    Remover foto
+                  </button>
+                ) : null}
+                <label className="chave" style={{ marginTop: 4 }}>
+                  <input type="checkbox" checked={f.disponivel} onChange={(e) => mudar({ disponivel: e.target.checked })} />
+                  <span>{f.disponivel ? 'Disponível' : 'Pausado'}</span>
+                </label>
+              </div>
+              <div className="pilha">
+                <div className="grid-2">
             <label className="field">
               <span className="field-label">Nome</span>
               <input className="input" value={f.nome} maxLength={150} onChange={(e) => mudar({ nome: e.target.value })} required autoFocus />
@@ -497,45 +539,54 @@ export function EditorProduto({
               setErro('');
             }}
           />
-          <label className="field">
-            <span className="field-label">Descrição</span>
-            <textarea className="textarea" rows={2} maxLength={1000} value={f.descricao} onChange={(e) => mudar({ descricao: e.target.value })} />
-          </label>
-          <div className="linha">
-            {f.foto ? <img src={f.foto} alt="" className="miniatura" /> : null}
-            <label className="btn btn-sm">
-              {f.foto ? 'Trocar foto' : 'Escolher foto'}
-              <input type="file" accept="image/jpeg,image/png" hidden onChange={(e) => void escolherFoto(e)} />
-            </label>
-            {f.foto ? (
-              <button type="button" className="btn btn-sm" onClick={() => mudar({ foto: '' })}>
-                Não enviar foto
-              </button>
-            ) : null}
-            <label className="chave">
-              <input type="checkbox" checked={f.disponivel} onChange={(e) => mudar({ disponivel: e.target.checked })} />
-              Disponível para venda
-            </label>
-            <label className="chave">
-              <input type="checkbox" checked={f.porPlataforma} onChange={(e) => mudar({ porPlataforma: e.target.checked })} />
-              Preço diferente por plataforma
-            </label>
-          </div>
-          {/*
-            precosPlataforma: so o campo preenchido e enviado. Vale para produto, adicional, tamanho, sabor, massa e
-            borda. Reenviar sem o campo volta ao preco padrao; a mudanca rapida de preco altera so o padrao.
-          */}
-          {f.porPlataforma ? <span className="suave">Campo vazio usa o preço padrão. Desmarcar apaga os preços por plataforma.</span> : null}
-          {f.porPlataforma && !ehPizza ? <CamposPlataforma precos={f.precos} padrao={f.preco} mudar={(precos) => mudar({ precos })} /> : null}
+                <label className="field">
+                  <span className="field-label">Descrição</span>
+                  <textarea className="textarea" rows={3} maxLength={1000} placeholder="Ingredientes, acompanhamentos ou observações para o cliente..." value={f.descricao} onChange={(e) => mudar({ descricao: e.target.value })} />
+                </label>
+              </div>
+            </div>
+          ) : null}
 
-          {ehPizza ? (
+          {aba === 'avancado' ? (
             <>
               <label className="chave" style={{ alignSelf: 'flex-start' }}>
-                <input type="checkbox" checked={f.pizzaNativa} onChange={(e) => mudar({ pizzaNativa: e.target.checked })} />
-                No iFood, usar a pizza nativa (cria uma seção própria)
+                <input type="checkbox" checked={f.porPlataforma} onChange={(e) => mudar({ porPlataforma: e.target.checked })} />
+                Preço diferente por plataforma
               </label>
+              {/*
+                precosPlataforma: so o campo preenchido e enviado. Vale para produto, adicional, tamanho, sabor, massa e
+                borda. Reenviar sem o campo volta ao preco padrao; a mudanca rapida de preco altera so o padrao.
+              */}
+              {f.porPlataforma ? <span className="suave">Campo vazio usa o preço padrão. Desmarcar apaga os preços por plataforma.</span> : null}
+              {f.porPlataforma && !ehPizza ? <CamposPlataforma precos={f.precos} padrao={f.preco} plataformas={canaisPreco} mudar={(precos) => mudar({ precos })} /> : null}
+              {ehPizza && (!plataformasAtivas?.length || plataformasAtivas.includes('IFOOD')) ? (
+                <label className="chave" style={{ alignSelf: 'flex-start' }}>
+                  <input type="checkbox" checked={f.pizzaNativa} onChange={(e) => mudar({ pizzaNativa: e.target.checked })} />
+                  No iFood, usar a pizza nativa (cria uma seção própria)
+                </label>
+              ) : null}
+            </>
+          ) : null}
+
+          {aba === 'itens' && ehPizza ? (
+            <>
+              <div className="linha" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
+                {(
+                  [
+                    ['tamanhos', `Tamanhos (${f.tamanhos.length})`],
+                    ['sabores', `Sabores (${f.sabores.length})`],
+                    ['massas', `Massas e Bordas (${f.massas.length + f.bordas.length})`],
+                    ['grupos', `Grupos extras (${f.grupos.length})`],
+                  ] as const
+                ).map(([chave, rotulo]) => (
+                  <button key={chave} type="button" className={`btn btn-sm ${abaPizza === chave ? 'btn-primary' : ''}`} onClick={() => setAbaPizza(chave)}>
+                    {rotulo}
+                  </button>
+                ))}
+              </div>
               {/* formatoIfood: PIZZA = pizza nativa (secao propria, cobranca por fracao); ITENS = item comum com grupos
                   de tamanho, massa, borda e sabores, na categoria informada. Trocar o formato republica o item. */}
+              {abaPizza === 'tamanhos' ? (
               <section className="secao">
                 <h3>Tamanhos</h3>
                 {/* Preco do tamanho = preco final da pizza; sabores, massas e bordas somam a ele (maximo 4 sabores). */}
@@ -580,7 +631,9 @@ export function EditorProduto({
                   Adicionar tamanho
                 </button>
               </section>
+              ) : null}
 
+              {abaPizza === 'sabores' ? (
               <section className="secao">
                 <div className="linha">
                   <h3>Sabores</h3>
@@ -660,7 +713,10 @@ export function EditorProduto({
                   Adicionar sabor
                 </button>
               </section>
+              ) : null}
 
+              {abaPizza === 'massas' ? (
+              <>
               <section className="secao">
                 <h3>Massas</h3>
                 {/* Sem massa cadastrada, o Hub envia "Tradicional" ao iFood, que exige o grupo. */}
@@ -676,9 +732,12 @@ export function EditorProduto({
                 </div>
                 <ListaOpcoes porPlataforma={f.porPlataforma} rotulo="Borda" opcoes={f.bordas} mudar={(bordas) => mudar({ bordas })} />
               </section>
+              </>
+              ) : null}
             </>
           ) : null}
 
+          {aba === 'itens' && (!ehPizza || abaPizza === 'grupos') ? (
           <section className="secao">
             <h3>{ehPizza ? 'Grupos extras' : ehCombo ? 'Etapas do combo' : 'Complementos e adicionais'}</h3>
             {/* Combo: cada grupo e uma etapa e o primeiro e o principal; preco no produto. No iFood vira combo, na 99Food
@@ -710,7 +769,9 @@ export function EditorProduto({
               Adicionar grupo
             </button>
           </section>
+          ) : null}
 
+          {aba === 'avancado' ? (
           <section className="secao">
             <label className="chave" style={{ alignSelf: 'flex-start' }}>
               <input type="checkbox" checked={f.restringirTurnos} onChange={(e) => mudar({ restringirTurnos: e.target.checked })} />
@@ -757,6 +818,7 @@ export function EditorProduto({
               </div>
             ) : null}
           </section>
+          ) : null}
         </div>
 
         <div className="modal-foot">

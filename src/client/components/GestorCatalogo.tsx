@@ -38,13 +38,14 @@ export function GestorCatalogo({
 }) {
   const [aba, setAba] = useState<'erp' | 'plataformas'>('erp');
   const [busca, setBusca] = useState('');
-  const [editor, setEditor] = useState<{ produto: ProdutoErp | null; tipo: ProdutoErp['tipo'] } | null>(null);
+  const [editor, setEditor] = useState<{ produto: ProdutoErp | null; tipo: ProdutoErp['tipo']; rascunho?: Partial<ProdutoErp> } | null>(null);
   const [aberto, setAberto] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [categoriasPlataforma, setCategoriasPlataforma] = useState<string[]>([]);
   const [avisos, setAvisos] = useState<AvisoCatalogo[]>([]);
   const { pedir, dialogo } = useConfirmar();
   const destinos = lojas.filter((l) => l.estado === 'ATIVA').map((l) => `${nomeCanal(l.plataforma)}: ${l.nome || l.loja}`);
+  const plataformasAtivas = useMemo(() => [...new Set(lojas.filter((l) => l.estado === 'ATIVA').map((l) => l.plataforma))], [lojas]);
   const ondeVale = destinos.length ? (
     <div className="semana">
       <span className="field-label">Vale em</span>
@@ -177,7 +178,13 @@ export function GestorCatalogo({
       </div>
 
       {aba === 'plataformas' ? (
-        <Plataformas lojas={lojas} skusDoErp={skus} notificar={notificar} aoAbrirNoErp={abrirNoErp} />
+        <Plataformas
+          lojas={lojas}
+          skusDoErp={skus}
+          notificar={notificar}
+          aoAbrirNoErp={abrirNoErp}
+          aoCadastrarNoErp={(rascunho) => setEditor({ produto: null, tipo: rascunho.tipo, rascunho })}
+        />
       ) : (
         <>
           {/*
@@ -365,7 +372,7 @@ export function GestorCatalogo({
       )}
 
       {editor ? (
-        <EditorProduto destinos={destinos} produto={editor.produto} tipo={editor.tipo} categorias={categorias} categoriasEspelho={categoriasPlataforma} notificar={notificar} aoFechar={() => setEditor(null)} aoSalvar={aoRecarregar} />
+        <EditorProduto destinos={destinos} plataformasAtivas={plataformasAtivas} produto={editor.produto} rascunho={editor.rascunho} tipo={editor.tipo} categorias={categorias} categoriasEspelho={categoriasPlataforma} notificar={notificar} aoFechar={() => setEditor(null)} aoSalvar={aoRecarregar} />
       ) : null}
       {dialogo}
     </div>

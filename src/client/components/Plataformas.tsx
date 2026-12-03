@@ -76,16 +76,19 @@ export function Plataformas({
   skusDoErp,
   notificar,
   aoAbrirNoErp,
+  aoCadastrarNoErp,
 }: {
   lojas: LojaVinculada[];
   skusDoErp: Set<string>;
   notificar: (tipo: 'ok' | 'erro', msg: string) => void;
   aoAbrirNoErp: (sku: string) => void;
+  aoCadastrarNoErp: (rascunho: { codigo: string; nome: string; categoria: string; descricao: string; preco: number; tipo: 'SIMPLES' | 'PIZZA'; foto?: string }) => void;
 }) {
   const [categorias, setCategorias] = useState<CategoriaEspelho[]>([]);
   const [atualizadoEm, setAtualizadoEm] = useState<string | null>(null);
   const [avisos, setAvisos] = useState<string[]>([]);
   const [canal, setCanal] = useState<'IFOOD' | '99FOOD'>('IFOOD');
+  const [somenteSemVinculo, setSomenteSemVinculo] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [aberto, setAberto] = useState<string | null>(null);
   const [edicaoCategoria, setEdicaoCategoria] = useState<{ id: string | null; nome: string } | null>(null);
@@ -135,6 +138,10 @@ export function Plataformas({
   }
 
   const doCanal = categorias.filter((c) => c.plataforma === canal);
+  const totalSemVinculo = doCanal.reduce((acc, c) => acc + c.itens.filter((it) => !skusDoErp.has(it.sku)).length, 0);
+  const categoriasVisiveis = somenteSemVinculo
+    ? doCanal.map((c) => ({ ...c, itens: c.itens.filter((it) => !skusDoErp.has(it.sku)) })).filter((c) => c.itens.length > 0)
+    : doCanal;
   const loja = lojas.find((l) => l.plataforma === canal && l.estado === 'ATIVA');
 
   /** Mudanca direta na plataforma: mostra o valor atual, o novo e a loja antes de enviar. */
@@ -170,15 +177,20 @@ export function Plataformas({
               <span style={{ flex: 1, minWidth: 140 }}>
                 {o.nome}
                 {o.sku ? <span className="suave"> · {o.sku}</span> : null}
-                {o.precosPorTamanho?.length ? <span className="suave"> · {o.precosPorTamanho.map((t) => formatarMoeda(t.preco)).join(' / ')}</span> : null}
               </span>
-              <PrecoEditavel
-                valor={o.preco}
-                desabilitado={ocupado || doErp}
-                aoSalvar={(preco) =>
-                  confirmarMudanca(o.nome, 'Preço', formatarMoeda(o.preco), formatarMoeda(preco), () => erpApi.ajustarOpcaoPlataforma({ plataforma: canal, optionId: o.id, groupId: g.id, preco }), `Preço de ${o.nome} atualizado.`)
-                }
-              />
+              {o.precosPorTamanho?.length ? (
+                <span className="suave" style={{ fontVariantNumeric: 'tabular-nums', textAlign: 'right' }}>
+                  {o.precosPorTamanho.map((t) => formatarMoeda(t.preco)).join(' / ')}
+                </span>
+              ) : (
+                <PrecoEditavel
+                  valor={o.preco}
+                  desabilitado={ocupado || doErp}
+                  aoSalvar={(preco) =>
+                    confirmarMudanca(o.nome, 'Preço', formatarMoeda(o.preco), formatarMoeda(preco), () => erpApi.ajustarOpcaoPlataforma({ plataforma: canal, optionId: o.id, groupId: g.id, preco }), `Preço de ${o.nome} atualizado.`)
+                  }
+                />
+              )}
               <BotaoDisponivel
                 disponivel={o.status !== 'UNAVAILABLE'}
                 desabilitado={ocupado || doErp}
@@ -213,6 +225,11 @@ export function Plataformas({
           <span className="suave">{atualizadoEm ? `Lido em ${new Date(atualizadoEm).toLocaleString('pt-BR')}` : 'Ainda não lido das plataformas'}</span>
         </div>
         <div className="toolbar-group">
+          {totalSemVinculo > 0 ? (
+            <button type="button" className={`btn btn-sm ${somenteSemVinculo ? 'btn-primary' : ''}`} onClick={() => setSomenteSemVinculo((v) => !v)}>
+              Sem vínculo ERP ({totalSemVinculo})
+            </button>
+          ) : null}
           <button type="button" className="btn btn-sm" onClick={() => setEdicaoCategoria({ id: null, nome: '' })}>
             Nova categoria
           </button>
@@ -304,7 +321,8 @@ export function Plataformas({
       ) : null}
 
       {!doCanal.length ? <div className="card vazio">Nenhuma categoria em {nomeCanal(canal)}. Use "Puxar das plataformas".</div> : null}
-      {doCanal.map((c, indice) => (
+      {doCanal.length > 0 && !categoriasVisiveis.length ? <div className="card vazio">Todos os itens de {nomeCanal(canal)} estão vinculados ao ERP.</div> : null}
+      {categoriasVisiveis.map((c, indice) => (
         <div className="card" key={c.id} style={{ padding: 0, overflow: 'hidden' }}>
           <div className="cabecalho-categoria">
             <strong>{c.nome}</strong>
@@ -343,8 +361,10 @@ export function Plataformas({
                   <div style={{ flex: 1, minWidth: 180 }}>
                     <strong>{it.nome}</strong>
                     {it.tipo === 'PIZZA' ? <span className="pill" style={{ marginLeft: 6 }}>Pizza</span> : null}
+                    {!doErp ? <span className="pill pill-warn" style={{ marginLeft: 6 }}>Sem vínculo ERP</span> : null}
                     <div className="suave">
                       {it.sku ? `SKU ${it.sku}` : 'Sem SKU'}
+                      {!doErp && it.sku ? ' (não encontrado no ERP)' : ''}
                       {it.descricao ? ` · ${it.descricao}` : ''}
                     </div>
                   </div>
@@ -352,7 +372,25 @@ export function Plataformas({
                     <button type="button" className="btn btn-sm" onClick={() => aoAbrirNoErp(it.sku)}>
                       Editar nos produtos do ERP
                     </button>
-                  ) : null}
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() =>
+                        aoCadastrarNoErp({
+                          codigo: it.sku || '',
+                          nome: it.nome,
+                          categoria: c.nome,
+                          descricao: it.descricao || '',
+                          preco: it.preco,
+                          tipo: it.tipo === 'PIZZA' ? 'PIZZA' : 'SIMPLES',
+                          foto: it.imagemUrl,
+                        })
+                      }
+                    >
+                      Cadastrar no ERP
+                    </button>
+                  )}
                   {it.grupos?.length ? (
                     <button type="button" className="btn btn-sm" onClick={() => setAberto(aberto === chave ? null : chave)}>
                       {aberto === chave ? 'Ocultar adicionais' : `Adicionais (${it.grupos.length})`}
