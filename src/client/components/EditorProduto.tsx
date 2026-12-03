@@ -397,6 +397,12 @@ export function EditorProduto({
   const [f, setF] = useState<Form>(() => paraForm(produto, tipo, rascunho));
   const [aba, setAba] = useState<'basico' | 'itens' | 'avancado'>('basico');
   const [abaPizza, setAbaPizza] = useState<'tamanhos' | 'sabores' | 'massas' | 'grupos'>('tamanhos');
+  const [venderEm, setVenderEm] = useState<Record<PlataformaPreco, boolean>>(() => ({
+    IFOOD: plataformasAtivas?.length ? plataformasAtivas.includes('IFOOD') : true,
+    '99FOOD': plataformasAtivas?.length ? plataformasAtivas.includes('99FOOD') : true,
+    AIQFOME: plataformasAtivas?.length ? plataformasAtivas.includes('AIQFOME') : false,
+    KEETA: plataformasAtivas?.length ? plataformasAtivas.includes('KEETA') : false,
+  }));
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const campoCategoria = useRef<HTMLInputElement>(null);
@@ -405,7 +411,7 @@ export function EditorProduto({
   const item = <T,>(lista: T[], i: number, parte: Partial<T>) => lista.map((x, j) => (j === i ? { ...x, ...parte } : x));
   const ehPizza = f.tipo === 'PIZZA';
   const ehCombo = f.tipo === 'COMBO';
-  const canaisPreco = plataformasAtivas?.length ? PLATAFORMAS_PRECO.filter((p) => plataformasAtivas.includes(p)) : PLATAFORMAS_PRECO;
+  const canaisPreco = PLATAFORMAS_PRECO.filter((p) => venderEm[p]);
   const [inicial] = useState(() => JSON.stringify(f));
   const alterado = JSON.stringify(f) !== inicial;
   const descarte = useDescarte(alterado, aoFechar);
@@ -543,6 +549,21 @@ export function EditorProduto({
                   <span className="field-label">Descrição</span>
                   <textarea className="textarea" rows={3} maxLength={1000} placeholder="Ingredientes, acompanhamentos ou observações para o cliente..." value={f.descricao} onChange={(e) => mudar({ descricao: e.target.value })} />
                 </label>
+                <div className="field">
+                  <span className="field-label">Vender em</span>
+                  <div className="linha" style={{ flexWrap: 'wrap', gap: 12 }}>
+                    {PLATAFORMAS_PRECO.map((p) => (
+                      <label className="chave" key={p}>
+                        <input
+                          type="checkbox"
+                          checked={venderEm[p]}
+                          onChange={(e) => setVenderEm((prev) => ({ ...prev, [p]: e.target.checked }))}
+                        />
+                        {ROTULO_PLATAFORMA[p]}
+                      </label>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
           ) : null}
@@ -559,7 +580,7 @@ export function EditorProduto({
               */}
               {f.porPlataforma ? <span className="suave">Campo vazio usa o preço padrão. Desmarcar apaga os preços por plataforma.</span> : null}
               {f.porPlataforma && !ehPizza ? <CamposPlataforma precos={f.precos} padrao={f.preco} plataformas={canaisPreco} mudar={(precos) => mudar({ precos })} /> : null}
-              {ehPizza && (!plataformasAtivas?.length || plataformasAtivas.includes('IFOOD')) ? (
+              {ehPizza && venderEm.IFOOD ? (
                 <label className="chave" style={{ alignSelf: 'flex-start' }}>
                   <input type="checkbox" checked={f.pizzaNativa} onChange={(e) => mudar({ pizzaNativa: e.target.checked })} />
                   No iFood, usar a pizza nativa (cria uma seção própria)
