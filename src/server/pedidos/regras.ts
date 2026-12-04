@@ -37,6 +37,16 @@ export function acoesDisponiveis(p: SituacaoPedido): AcaoDisponivel[] {
 
   if (s === 'NOVO') add('confirm', 'Aceitar pedido', 'principal');
 
+  if (p.plataforma === 'AIQFOME') {
+    // Motivo: a API V2 do aiqfome disponibiliza apenas duas acoes de ciclo de pedido:
+    // `confirm` (marcar como lido / read) e `readyToPickup` (pronto para entrega/retirada).
+    // NAO existe endpoint para recusar pedido novo nem para cancelar pedido ja aceito.
+    // Para recusar um pedido novo, o operador nao deve marcar como lido (o aiqfome cancela por timeout).
+    // Para cancelar um pedido ja aceito, e obrigatorio usar o painel oficial (Geraldo) ou o suporte.
+    if (s === 'PREPARO') add('readyToPickup', 'Marcar pronto', 'principal');
+    return simulado ? lista.filter((a) => ACEITAS_NO_SIMULADO.has(a.acao)) : lista;
+  }
+
   if (p.plataforma === 'IFOOD') {
     if (s === 'PREPARO') {
       if (!p.preparoIniciado) add('startPreparation', 'Iniciar preparo', daPlataforma ? 'principal' : 'secundaria');

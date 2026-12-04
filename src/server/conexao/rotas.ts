@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { atualizarConfig, db, obterConfig } from '../db.js';
+import { atualizarConfig, db, gravarAjuste, lerAjuste, obterConfig } from '../db.js';
 import { atualizarEstadoConexao, hubFetch, lerJson, mensagemDoHub, RespostaHub } from '../hubClient.js';
 import { limparEspelho } from '../catalogo/espelho.js';
 import { conexaoEncerrada, descartarConexaoAnterior, pedidosAbertos, semLojaAtiva, tokenRecusado } from './estado.js';
@@ -77,8 +77,34 @@ export function rotasConexao(): Router {
       temWebhookSegredo: !!c.webhookSegredo,
       estadoConexao: c.estadoConexao,
       lojas: JSON.parse(c.lojasVinculadasJson || '[]'),
+      padroes: JSON.parse(lerAjuste('padroesConexao', '{}')),
       atualizadoEm: c.atualizadoEm,
     });
+  });
+
+  /**
+   * Salva os padroes operacionais e o registro de ciencia ("eu li tudo") por plataforma.
+   * Motivo: garante auditoria de que o operador definiu a regra de precificacao de pizza,
+   * tratamento de massa/borda vazia e leu as limitacoes (ex: aiqfome sem cancelamento via API).
+   */
+  api.get('/padroes', (_req, res) => {
+    res.json(JSON.parse(lerAjuste('padroesConexao', '{}')));
+  });
+
+  api.post('/padroes', (req, res) => {
+    const plataforma = String(req.body?.plataforma ?? '').toUpperCase();
+    if (plataforma !== 'IFOOD' && plataforma !== '99FOOD' && plataforma !== 'AIQFOME') {
+      return res.status(400).json({ erro: 'Plataforma inválida para salvar padrões.' });
+    }
+    const atual = JSON.parse(lerAjuste('padroesConexao', '{}')) as Record<string, unknown>;
+    const aceitoEm = req.body?.aceito === true ? new Date().toISOString() : (atual[plataforma] as { aceitoEm?: string | null } | undefined)?.aceitoEm ?? null;
+    atual[plataforma] = {
+      plataforma,
+      padroes: req.body?.padroes ?? {},
+      aceitoEm,
+    };
+    gravarAjuste('padroesConexao', JSON.stringify(atual));
+    res.json({ ok: true, padroes: atual });
   });
 
   /** Valida o token do integrador. A conexao ja salva e mantida; nenhum token e trocado aqui. */

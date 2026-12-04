@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { ApiErro, Sessao, erpApi, extrairStatusIfood, pedeConfirmacaoDeTroca } from '../api';
+import { ApiErro, CanalPublicacao, Sessao, erpApi, extrairStatusIfood, pedeConfirmacaoDeTroca } from '../api';
 import { Confirmacao, Mudanca, useConfirmar } from './Comuns';
 import { IconeAtualizar, IconeFechar } from './Icones';
 import { MenuTresPontos } from './MenuTresPontos';
 import { Modal } from './Modal';
+import { ModalConexaoPlataforma, TEMA_PLATAFORMA } from './ModalConexaoPlataforma';
 
 interface LojaLivre {
   plataforma: string;
@@ -57,8 +58,10 @@ export function PainelConexao({
 
   const [livresIfood, setLivresIfood] = useState<any[]>([]);
   const [livres99, setLivres99] = useState<any[]>([]);
+  const [livresAiqfome, setLivresAiqfome] = useState<any[]>([]);
   const [buscandoLivres, setBuscandoLivres] = useState(false);
-  const [modalPlat, setModalPlat] = useState<'IFOOD' | '99FOOD' | null>(null);
+  const [modalPlat, setModalPlat] = useState<CanalPublicacao | null>(null);
+  const [modalOnboarding, setModalOnboarding] = useState<CanalPublicacao | null>(null);
   const [erroLojas, setErroLojas] = useState('');
   const conectada = !!sessao.cnpj && sessao.temTokenConexao && !sessao.conexaoEncerrada;
   const [ocupadoLoja, setOcupadoLoja] = useState<string | null>(null);
@@ -88,7 +91,15 @@ export function PainelConexao({
     }
   }
 
-  async function abrirModalPlataforma(plat: 'IFOOD' | '99FOOD') {
+  function iniciarConexaoPlataforma(plat: CanalPublicacao) {
+    if (!conectada) {
+      notificar('erro', sessao.conexaoEncerrada ? 'Conexão encerrada. Clique em "Conectar de novo".' : 'Conecte o CNPJ da empresa primeiro.');
+      return;
+    }
+    setModalOnboarding(plat);
+  }
+
+  async function abrirModalPlataforma(plat: CanalPublicacao) {
     if (!conectada) {
       notificar('erro', sessao.conexaoEncerrada ? 'Conexão encerrada. Clique em "Conectar de novo".' : 'Conecte o CNPJ da empresa primeiro.');
       return;
@@ -97,12 +108,20 @@ export function PainelConexao({
     setErroLojas('');
     setLivresIfood([]);
     setLivres99([]);
+    setLivresAiqfome([]);
     setBuscandoLivres(true);
     try {
       const r = await erpApi.lojasLivres(plat);
-      const lista = Array.isArray(r) ? r : plat === 'IFOOD' ? (Array.isArray(r?.ifood) ? r.ifood : []) : Array.isArray(r?.ninenine) ? r.ninenine : [];
+      const lista = Array.isArray(r)
+        ? r
+        : plat === 'IFOOD'
+          ? (Array.isArray(r?.ifood) ? r.ifood : [])
+          : plat === '99FOOD'
+            ? (Array.isArray(r?.ninenine) ? r.ninenine : [])
+            : (Array.isArray(r?.aiqfome) ? r.aiqfome : []);
       if (plat === 'IFOOD') setLivresIfood(lista);
-      else setLivres99(lista);
+      else if (plat === '99FOOD') setLivres99(lista);
+      else setLivresAiqfome(lista);
     } catch (err) {
       setErroLojas(err instanceof ApiErro ? err.message : `Erro ao consultar lojas disponíveis (${plat}).`);
     } finally {
@@ -352,16 +371,34 @@ export function PainelConexao({
       <div className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
           <div>
-            <h2 style={{ margin: 0, fontSize: 16 }}>2. Lojas iFood e 99Food</h2>
-            {/* Uma loja ativa por plataforma. A lista traz as lojas autorizadas no app da Target e ainda sem dono */}
+            <h2 style={{ margin: 0, fontSize: 16 }}>2. Lojas iFood, 99Food e aiqfome</h2>
+            {/* Uma loja ativa por plataforma. Antes de vincular, o operador passa pelo modal de avisos, padroes e acordo. */}
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn-sm btn-primary" onClick={() => void abrirModalPlataforma('IFOOD')} disabled={!conectada}>
-              Conectar iFood
-            </button>
-            <button type="button" className="btn btn-sm btn-primary" onClick={() => void abrirModalPlataforma('99FOOD')} disabled={!conectada}>
-              Conectar 99Food
-            </button>
+            {(['IFOOD', '99FOOD', 'AIQFOME'] as const).map((plat) => {
+              const tema = TEMA_PLATAFORMA[plat];
+              return (
+                <button
+                  key={plat}
+                  type="button"
+                  className="btn btn-sm"
+                  style={{
+                    background: tema.cor,
+                    color: tema.corTexto,
+                    borderColor: tema.cor,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    fontWeight: 600,
+                  }}
+                  onClick={() => iniciarConexaoPlataforma(plat)}
+                  disabled={!conectada}
+                >
+                  <img src={tema.logo} alt="" style={{ width: 16, height: 16, borderRadius: 4, objectFit: 'cover', background: '#fff' }} />
+                  Conectar {tema.nome}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -386,8 +423,18 @@ export function PainelConexao({
                   }}
                 >
                   <div>
-                    <div style={{ fontWeight: 600 }}>
-                      {l.nome || (l.loja ? l.loja : 'Aguardando seleção manual')} <span className="pill">{l.plataforma}</span>
+                    <div style={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+                      {l.nome || (l.loja ? l.loja : 'Aguardando seleção manual')}
+                      {(() => {
+                        const plat = l.plataforma === '99FOOD' || l.plataforma === 'AIQFOME' ? l.plataforma : 'IFOOD';
+                        const t = TEMA_PLATAFORMA[plat];
+                        return (
+                          <span className="pill" style={{ background: t.cor, color: t.corTexto, borderColor: t.cor, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                            <img src={t.logo} alt="" style={{ width: 13, height: 13, borderRadius: 3, objectFit: 'cover', background: '#fff' }} />
+                            {t.nome}
+                          </span>
+                        );
+                      })()}
                     </div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                       Status: {l.estado} {l.loja ? `· ID: ${l.loja}` : ''} {l.lojaExterna ? `· ID na 99Food: ${l.lojaExterna}` : ''}
@@ -413,7 +460,7 @@ export function PainelConexao({
                       type="button"
                       className="btn btn-sm"
                       disabled={!sessao.cnpj}
-                      onClick={() => void abrirModalPlataforma(l.plataforma === '99FOOD' ? '99FOOD' : 'IFOOD')}
+                      onClick={() => iniciarConexaoPlataforma(l.plataforma === '99FOOD' ? '99FOOD' : l.plataforma === 'AIQFOME' ? 'AIQFOME' : 'IFOOD')}
                     >
                       Escolher loja
                     </button>
@@ -425,19 +472,36 @@ export function PainelConexao({
         </div>
       </div>
 
+      {modalOnboarding ? (
+        <ModalConexaoPlataforma
+          plataforma={modalOnboarding}
+          padroesSalvos={sessao.padroes}
+          aoFechar={() => setModalOnboarding(null)}
+          notificar={notificar}
+          aoConcluir={async (plat) => {
+            setModalOnboarding(null);
+            await aoAtualizarSessao();
+            await abrirModalPlataforma(plat);
+          }}
+        />
+      ) : null}
+
       {modalPlat ? (
         <Modal aoFechar={() => setModalPlat(null)}>
           <div className="modal-panel" role="dialog" aria-modal="true" aria-label="Lojas disponíveis" style={{ maxWidth: 520 }}>
-            <div className="modal-head">
-              <div>
-                <h3 style={{ margin: 0, fontSize: 16 }}>
-                  Lojas disponíveis — {modalPlat === 'IFOOD' ? 'iFood' : '99Food'}
-                </h3>
-                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  Escolha qual loja autorizada deseja vincular a este CNPJ.
-                </span>
+            <div className="modal-head" style={{ background: TEMA_PLATAFORMA[modalPlat].cor, color: TEMA_PLATAFORMA[modalPlat].corTexto }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <img src={TEMA_PLATAFORMA[modalPlat].logo} alt="" style={{ width: 32, height: 32, borderRadius: 6, objectFit: 'cover', background: '#fff' }} />
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 16 }}>
+                    Lojas disponíveis — {TEMA_PLATAFORMA[modalPlat].nome}
+                  </h3>
+                  <span style={{ fontSize: 12, opacity: 0.9 }}>
+                    Escolha qual loja autorizada deseja vincular a este CNPJ.
+                  </span>
+                </div>
               </div>
-              <button type="button" className="btn-icon" onClick={() => setModalPlat(null)} title="Fechar" aria-label="Fechar">
+              <button type="button" className="btn-icon" onClick={() => setModalPlat(null)} title="Fechar" aria-label="Fechar" style={{ color: TEMA_PLATAFORMA[modalPlat].corTexto }}>
                 <IconeFechar />
               </button>
             </div>
@@ -449,16 +513,16 @@ export function PainelConexao({
               ) : null}
               {buscandoLivres ? (
                 <div style={{ fontSize: 13, color: 'var(--text-muted)', padding: '12px 0' }}>
-                  Consultando lojas disponíveis na plataforma {modalPlat === 'IFOOD' ? 'iFood' : '99Food'}...
+                  Consultando lojas disponíveis na plataforma {TEMA_PLATAFORMA[modalPlat].nome}...
                 </div>
-              ) : (modalPlat === 'IFOOD' ? livresIfood : livres99).length === 0 ? (
+              ) : (modalPlat === 'IFOOD' ? livresIfood : modalPlat === '99FOOD' ? livres99 : livresAiqfome).length === 0 ? (
                 erroLojas ? null : (
                 <div style={{ fontSize: 13, color: 'var(--text-muted)', padding: '12px 0' }}>
-                  Nenhuma loja livre para {modalPlat === 'IFOOD' ? 'iFood' : '99Food'}. Autorize o aplicativo da Target no portal da plataforma e abra esta lista de novo.
+                  Nenhuma loja livre para {TEMA_PLATAFORMA[modalPlat].nome}. Autorize o aplicativo da Target no portal da plataforma e abra esta lista de novo.
                 </div>
                 )
               ) : (
-                agruparLojas(modalPlat === 'IFOOD' ? livresIfood : livres99).map((g) => (
+                agruparLojas(modalPlat === 'IFOOD' ? livresIfood : modalPlat === '99FOOD' ? livres99 : livresAiqfome).map((g) => (
                   <React.Fragment key={g.chave}>
                     {g.titulo ? (
                       <div className="field-label" style={{ marginTop: 4 }}>

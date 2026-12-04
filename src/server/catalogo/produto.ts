@@ -99,7 +99,7 @@ function pizza(entrada: any): PizzaProduto {
     const porTamanho: Record<string, number> = {};
     for (const [chave, v] of Object.entries(s.acrescimoPorTamanho ?? {})) porTamanho[chave] = preco(v, `Sabor ${rotulo}`);
     const porTamanhoPlat: Record<string, Record<string, number>> = {};
-    for (const canal of ['IFOOD', '99FOOD'] as const) {
+    for (const canal of ['IFOOD', '99FOOD', 'AIQFOME'] as const) {
       const mapa = s.acrescimoPorTamanhoPlataforma?.[canal];
       if (!mapa || typeof mapa !== 'object') continue;
       const convertido: Record<string, number> = {};
@@ -124,6 +124,8 @@ function pizza(entrada: any): PizzaProduto {
   if (!tamanhos.length) falha('Pizza: cadastre pelo menos um tamanho.');
   if (!sabores.length) falha('Pizza: cadastre pelo menos um sabor.');
   if (tamanhos.length > 10 || sabores.length > 100) falha('Pizza: até 10 tamanhos e 100 sabores.');
+  // Quando massas ou bordas nao sao cadastradas (listas vazias), o Hub envia CRUST/EDGE como UNAVAILABLE
+  // (desativados) no iFood e omite na 99Food e no aiqfome, evitando que apareca "Tradicional" para o cliente.
   const massas = complementos(entrada.massas, 'MAS', 'Massa');
   const bordas = complementos(entrada.bordas, 'BOR', 'Borda');
   if (massas.length > 20 || bordas.length > 20) falha('Pizza: até 20 massas e 20 bordas.');

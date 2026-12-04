@@ -1,8 +1,8 @@
 import type { CanalPublicacao, CategoriaHub, ListaCategorias } from './tipos.js';
 
 const CANAIS: CanalPublicacao[] = ['IFOOD', '99FOOD'];
-const NOME: Record<CanalPublicacao, string> = { IFOOD: 'iFood', '99FOOD': '99Food' };
-const EM: Record<CanalPublicacao, string> = { IFOOD: 'no iFood', '99FOOD': 'na 99Food' };
+const NOME: Record<CanalPublicacao, string> = { IFOOD: 'iFood', '99FOOD': '99Food', AIQFOME: 'aiqfome' };
+const EM: Record<CanalPublicacao, string> = { IFOOD: 'no iFood', '99FOOD': 'na 99Food', AIQFOME: 'no aiqfome' };
 
 /** Mesma comparacao do Hub: sem diferenca de maiusculas, acentos e espacos. */
 export const chaveCategoria = (texto: string) => texto.normalize('NFD').replace(/[̀-ͯ\s]/g, '').toLowerCase();

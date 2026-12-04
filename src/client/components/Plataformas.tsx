@@ -384,7 +384,7 @@ export function Plataformas({
                           descricao: it.descricao || '',
                           preco: it.preco,
                           tipo: it.tipo === 'PIZZA' ? 'PIZZA' : 'SIMPLES',
-                          foto: it.imagemUrl,
+                          foto: it.imagemUrl ?? undefined,
                         })
                       }
                     >

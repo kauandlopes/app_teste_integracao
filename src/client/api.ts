@@ -7,6 +7,7 @@ import type {
   ConsultaLoja,
   ListaCategorias,
   MotivoCancelamento,
+  PadroesConexao,
   PedidoErp,
   ProdutoCadastrado,
   ProdutoErp,
@@ -45,6 +46,7 @@ export interface Sessao {
   temWebhookSegredo?: boolean;
   estadoConexao: string;
   lojas: LojaVinculada[];
+  padroes?: PadroesConexao;
   atualizadoEm: string;
 }
 
@@ -120,7 +122,9 @@ export const erpApi = {
   rotacionarSegredo: () => req('/webhook/segredo/rotacionar', 'POST'),
   credenciais: () => req<Credenciais>('/credenciais'),
 
-  lojasLivres: (plataforma?: 'IFOOD' | '99FOOD') => req<any>(`/lojas-livres${plataforma ? `?plataforma=${id(plataforma)}` : ''}`),
+  lojasLivres: (plataforma?: 'IFOOD' | '99FOOD' | 'AIQFOME') => req<any>(`/lojas-livres${plataforma ? `?plataforma=${id(plataforma)}` : ''}`),
+  obterPadroes: () => req<PadroesConexao>('/padroes'),
+  salvarPadroes: (plataforma: CanalPublicacao, padroes: unknown, aceito: boolean) => req<{ ok: boolean; padroes: PadroesConexao }>('/padroes', 'POST', { plataforma, padroes, aceito }),
   vincularLoja: (plataforma: string, loja: string) => req<{ lojas?: LojaVinculada[] }>('/lojas/vincular', 'POST', { plataforma, loja }),
   liberarLoja: (plataforma: string, loja: string) => req('/lojas/liberar', 'POST', { plataforma, loja }),
   statusLoja: () => req<any>('/loja/status'),
@@ -214,4 +218,4 @@ export function resultadoDaAcao(p: PedidoErp, acao: string, rotulo: string, resp
   return `${rotulo}: enviado.`;
 }
 
-export const nomeCanal = (c: string) => (c === 'IFOOD' ? 'iFood' : c === '99FOOD' ? '99Food' : 'Delivery');
+export const nomeCanal = (c: string) => (c === 'IFOOD' ? 'iFood' : c === '99FOOD' ? '99Food' : c === 'AIQFOME' ? 'aiqfome' : 'Delivery');

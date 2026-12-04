@@ -45,7 +45,7 @@ const CAMPOS: Record<string, string> = {
 };
 const NESTA_TELA = ['horarios', 'tempoPreparoMinutos', 'telefones'];
 const ACOES: Record<AcaoLoja, string> = { ABRIR: 'Abrir a loja', FECHAR: 'Fechar a loja', PAUSAR: 'Pausar pedidos', OCUPADO: 'Ativar modo ocupado', NORMAL: 'Encerrar modo ocupado' };
-const ACOES_PADRAO: Record<CanalPublicacao, AcaoLoja[]> = { IFOOD: ['ABRIR', 'FECHAR', 'PAUSAR'], '99FOOD': ['ABRIR', 'FECHAR', 'PAUSAR', 'OCUPADO', 'NORMAL'] };
+const ACOES_PADRAO: Record<CanalPublicacao, AcaoLoja[]> = { IFOOD: ['ABRIR', 'FECHAR', 'PAUSAR'], '99FOOD': ['ABRIR', 'FECHAR', 'PAUSAR', 'OCUPADO', 'NORMAL'], AIQFOME: ['ABRIR', 'FECHAR'] };
 const ESTADOS: Record<string, [string, string]> = {
   APLICADO: ['Aplicado', 'pill-ok'],
   ENVIADO: ['Enviado, confirmação posterior', 'pill-info'],

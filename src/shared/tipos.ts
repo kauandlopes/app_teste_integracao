@@ -1,7 +1,7 @@
 /** Contrato entre o servidor do ERP e a tela. Mudou aqui, os dois lados compilam juntos. */
 
-export type Canal = 'IFOOD' | '99FOOD' | 'TD';
-export type CanalPublicacao = 'IFOOD' | '99FOOD';
+export type Canal = 'IFOOD' | '99FOOD' | 'AIQFOME' | 'TD';
+export type CanalPublicacao = 'IFOOD' | '99FOOD' | 'AIQFOME';
 export type StatusKanban = 'NOVO' | 'PREPARO' | 'PRONTO' | 'ENTREGA' | 'CONCLUIDO' | 'CANCELADO';
 export type Modalidade = 'ENTREGA_PROPRIA' | 'ENTREGA_PLATAFORMA' | 'RETIRADA' | 'MESA';
 
@@ -460,4 +460,57 @@ export interface ResultadoLoja {
       }
     >
   >;
+}
+
+// ── Padroes de conexao e ciencia de regras por plataforma ────────────────────
+
+/**
+ * Padroes operacionais definidos pelo operador durante o onboarding guiado de conexao da loja.
+ * Motivo: cada plataforma tem regras estruturais incompativeis entre si (ex: calculo de meia pizza,
+ * massa/borda vazia, impossibilidade de cancelamento pela API no aiqfome). Registrar esses padroes
+ * junto com a ciencia explicita ("eu li tudo") evita divergencias de preco e reclamacoes operacionais.
+ */
+export interface PadroesIfood {
+  /** Regra configurada no Portal do Parceiro iFood: 'MAIOR_VALOR' (padrao recomendado) ou 'SOMA_FRACOES'. */
+  precificacaoPizza: 'MAIOR_VALOR' | 'SOMA_FRACOES';
+  /** Quando o ERP nao cadastra massa/borda, os grupos CRUST/EDGE vao como UNAVAILABLE (desativados). */
+  massaBordaVazia: 'DESATIVADO' | 'TRADICIONAL';
+  /** Formato preferencial de envio de pizza: nativa ('PIZZA') ou desdobrada em itens ('ITENS'). */
+  formatoPizza: 'PIZZA' | 'ITENS';
+  aceiteAutomatico: boolean;
+}
+
+export interface Padroes99Food {
+  /** Na 99Food, sabores com acrescimo diferente por tamanho sao desdobrados em um item por tamanho (SKU~TAM). */
+  divisaoPizzaVariada: 'UM_ITEM_POR_TAMANHO' | 'PRECO_UNICO';
+  /** Na 99Food, massa e borda vazias sao omitidas do payload (nao cria grupo artificial). */
+  massaBordaVazia: 'OMITIR';
+  aceiteAutomatico: boolean;
+}
+
+export interface PadroesAiqfome {
+  /** Culinaria padrao sugerida quando a categoria nao tiver culinaria especifica (ex: Pizzas, Lanches). */
+  culinariaPadrao: string;
+  /** No aiqfome, massa e borda vazias sao omitidas dos grupos obrigatorios do tamanho. */
+  massaBordaVazia: 'OMITIR';
+  /**
+   * Como a API V2 do aiqfome NAO permite recusar pedido novo nem cancelar pedido aceito,
+   * o operador escolhe se quer leitura automatica ou manual (permitindo timeout automatico se nao ler).
+   */
+  modoLeituraPedidos: 'MANUAL' | 'AUTOMATICO';
+  /** Confirmacao de que o cardapio importado substitui o cardapio inteiro da loja no aiqfome. */
+  substituicaoCardapio: 'CONFIRMAR_ANTES' | 'AUTOMATICA';
+}
+
+export interface RegistroCienciaPlataforma<T> {
+  plataforma: CanalPublicacao;
+  padroes: T;
+  /** Data/hora ISO em que o operador marcou "Eu li todos os avisos e concordo". */
+  aceitoEm: string | null;
+}
+
+export interface PadroesConexao {
+  IFOOD?: RegistroCienciaPlataforma<PadroesIfood>;
+  '99FOOD'?: RegistroCienciaPlataforma<Padroes99Food>;
+  AIQFOME?: RegistroCienciaPlataforma<PadroesAiqfome>;
 }

@@ -738,9 +738,15 @@ export function EditorProduto({
 
               {abaPizza === 'massas' ? (
               <>
+              <div className="banner" style={{ marginBottom: 12, fontSize: 13 }}>
+                <strong>Massas e bordas opcionais:</strong> se você não cadastrar nenhuma massa nem nenhuma borda,
+                esses grupos ficam <strong>desativados</strong> na plataforma (<code>UNAVAILABLE</code> no iFood e
+                omitidos na 99Food e no aiqfome), evitando que apareça &ldquo;Tradicional&rdquo; ou &ldquo;Sem borda&rdquo;
+                para o cliente.
+              </div>
               <section className="secao">
                 <h3>Massas</h3>
-                {/* Sem massa cadastrada, o Hub envia "Tradicional" ao iFood, que exige o grupo. */}
+                {/* Motivo: se nao houver massas cadastradas, o Hub envia o grupo CRUST como UNAVAILABLE no iFood e omite na 99Food/aiqfome. */}
                 <ListaOpcoes porPlataforma={f.porPlataforma} rotulo="Massa" opcoes={f.massas} mudar={(massas) => mudar({ massas })} />
               </section>
               <section className="secao">
