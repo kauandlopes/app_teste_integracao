@@ -542,28 +542,46 @@ export function PainelConexao({
                       ? 'Link de vinculação — Login com ID Magalu'
                       : modalPlat === '99FOOD'
                         ? 'Link de vinculação — 99Food (válido por 7 dias)'
-                        : 'Vinculação iFood (Self-service / Portal)'}
+                        : 'iFood — Aplicativo Centralizado (sem link de ativação)'}
                   </strong>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <button
-                      type="button"
-                      className="btn btn-sm"
-                      style={{ background: TEMA_PLATAFORMA[modalPlat].cor, color: TEMA_PLATAFORMA[modalPlat].corTexto, borderColor: TEMA_PLATAFORMA[modalPlat].cor, fontWeight: 600 }}
-                      disabled={gerandoLink}
-                      onClick={() => void gerarLinkParaLoja(modalPlat)}
-                    >
-                      {gerandoLink
-                        ? 'Gerando...'
-                        : modalPlat === 'AIQFOME'
-                          ? 'Gerar link Magalu ID'
-                          : modalPlat === '99FOOD'
-                            ? 'Gerar link 99Food'
-                            : 'Gerar link / Verificar iFood'}
-                    </button>
+                    {modalPlat !== 'IFOOD' ? (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ background: TEMA_PLATAFORMA[modalPlat].cor, color: TEMA_PLATAFORMA[modalPlat].corTexto, borderColor: TEMA_PLATAFORMA[modalPlat].cor, fontWeight: 600 }}
+                        disabled={gerandoLink}
+                        onClick={() => void gerarLinkParaLoja(modalPlat)}
+                      >
+                        {gerandoLink
+                          ? 'Gerando...'
+                          : modalPlat === 'AIQFOME'
+                            ? 'Gerar link Magalu ID'
+                            : 'Gerar link 99Food'}
+                      </button>
+                    ) : (
+                      <a
+                        href="https://portal.ifood.com.br"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-sm"
+                        style={{ background: TEMA_PLATAFORMA.IFOOD.cor, color: TEMA_PLATAFORMA.IFOOD.corTexto, borderColor: TEMA_PLATAFORMA.IFOOD.cor, fontWeight: 600, textDecoration: 'none' }}
+                      >
+                        Abrir Portal do Parceiro
+                      </a>
+                    )}
                   </div>
                 </div>
                 <div style={{ fontSize: 12, color: '#374151' }}>
-                  <strong>Regra para o usuário final:</strong> no ERP em produção, o lojista comum deve receber apenas o <strong>link de vinculação</strong> abaixo — nunca a lista global de lojas disponíveis do aplicativo.
+                  {modalPlat === 'IFOOD' ? (
+                    <>
+                      O aplicativo da Target no iFood é <strong>Centralizado</strong> (<code>client_credentials</code>), por isso o iFood <strong>não gera link de ativação self-service</strong> (<code>userCode</code> retorna 400). A loja deve ser autorizada no Portal do Parceiro e vinculada pela <strong>lista Admin</strong> abaixo.
+                    </>
+                  ) : (
+                    <>
+                      <strong>Regra para o usuário final:</strong> no ERP em produção, o lojista comum deve receber apenas o <strong>link de vinculação</strong> abaixo — nunca a lista global de lojas disponíveis do aplicativo.
+                    </>
+                  )}
                 </div>
                 {linkAuth ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 4 }}>
