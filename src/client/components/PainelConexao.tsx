@@ -524,7 +524,8 @@ export function PainelConexao({
               </button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {/* Fluxo principal para o usuario normal: Link de Vinculacao Self-Service */}
+              {/* Fluxo principal para o usuario normal: Link de Vinculacao Self-Service (aiqfome e 99Food) */}
+              {modalPlat !== 'IFOOD' ? (
               <div
                 style={{
                   padding: 12,
@@ -540,48 +541,26 @@ export function PainelConexao({
                   <strong style={{ fontSize: 13 }}>
                     {modalPlat === 'AIQFOME'
                       ? 'Link de vinculação — Login com ID Magalu'
-                      : modalPlat === '99FOOD'
-                        ? 'Link de vinculação — 99Food (válido por 7 dias)'
-                        : 'iFood — Aplicativo Centralizado (sem link de ativação)'}
+                      : 'Link de vinculação — 99Food (válido por 7 dias)'}
                   </strong>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    {modalPlat !== 'IFOOD' ? (
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        style={{ background: TEMA_PLATAFORMA[modalPlat].cor, color: TEMA_PLATAFORMA[modalPlat].corTexto, borderColor: TEMA_PLATAFORMA[modalPlat].cor, fontWeight: 600 }}
-                        disabled={gerandoLink}
-                        onClick={() => void gerarLinkParaLoja(modalPlat)}
-                      >
-                        {gerandoLink
-                          ? 'Gerando...'
-                          : modalPlat === 'AIQFOME'
-                            ? 'Gerar link Magalu ID'
-                            : 'Gerar link 99Food'}
-                      </button>
-                    ) : (
-                      <a
-                        href="https://portal.ifood.com.br"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn btn-sm"
-                        style={{ background: TEMA_PLATAFORMA.IFOOD.cor, color: TEMA_PLATAFORMA.IFOOD.corTexto, borderColor: TEMA_PLATAFORMA.IFOOD.cor, fontWeight: 600, textDecoration: 'none' }}
-                      >
-                        Abrir Portal do Parceiro
-                      </a>
-                    )}
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      style={{ background: TEMA_PLATAFORMA[modalPlat].cor, color: TEMA_PLATAFORMA[modalPlat].corTexto, borderColor: TEMA_PLATAFORMA[modalPlat].cor, fontWeight: 600 }}
+                      disabled={gerandoLink}
+                      onClick={() => void gerarLinkParaLoja(modalPlat)}
+                    >
+                      {gerandoLink
+                        ? 'Gerando...'
+                        : modalPlat === 'AIQFOME'
+                          ? 'Gerar link Magalu ID'
+                          : 'Gerar link 99Food'}
+                    </button>
                   </div>
                 </div>
                 <div style={{ fontSize: 12, color: '#374151' }}>
-                  {modalPlat === 'IFOOD' ? (
-                    <>
-                      O aplicativo da Target no iFood é <strong>Centralizado</strong> (<code>client_credentials</code>), por isso o iFood <strong>não gera link de ativação self-service</strong> (<code>userCode</code> retorna 400). A loja deve ser autorizada no Portal do Parceiro e vinculada pela <strong>lista Admin</strong> abaixo.
-                    </>
-                  ) : (
-                    <>
-                      <strong>Regra para o usuário final:</strong> no ERP em produção, o lojista comum deve receber apenas o <strong>link de vinculação</strong> abaixo — nunca a lista global de lojas disponíveis do aplicativo.
-                    </>
-                  )}
+                  <strong>Regra para o usuário final:</strong> no ERP em produção, o lojista comum deve receber apenas o <strong>link de vinculação</strong> abaixo — nunca a lista global de lojas disponíveis do aplicativo.
                 </div>
                 {linkAuth ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 4 }}>
@@ -615,6 +594,7 @@ export function PainelConexao({
                   </div>
                 ) : null}
               </div>
+              ) : null}
 
               {/* Lista de lojas disponiveis: restrita ao Admin / Homologacao */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4, borderTop: '1px solid var(--border)' }}>
