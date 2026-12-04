@@ -62,6 +62,8 @@ export function PainelConexao({
   const [buscandoLivres, setBuscandoLivres] = useState(false);
   const [modalPlat, setModalPlat] = useState<CanalPublicacao | null>(null);
   const [modalOnboarding, setModalOnboarding] = useState<CanalPublicacao | null>(null);
+  const [linkAuth, setLinkAuth] = useState<{ url: string; tipo: string; instrucao: string; validoPorDias?: number } | null>(null);
+  const [gerandoLink, setGerandoLink] = useState(false);
   const [erroLojas, setErroLojas] = useState('');
   const conectada = !!sessao.cnpj && sessao.temTokenConexao && !sessao.conexaoEncerrada;
   const [ocupadoLoja, setOcupadoLoja] = useState<string | null>(null);
@@ -106,6 +108,7 @@ export function PainelConexao({
     }
     setModalPlat(plat);
     setErroLojas('');
+    setLinkAuth(null);
     setLivresIfood([]);
     setLivres99([]);
     setLivresAiqfome([]);
@@ -126,6 +129,19 @@ export function PainelConexao({
       setErroLojas(err instanceof ApiErro ? err.message : `Erro ao consultar lojas disponíveis (${plat}).`);
     } finally {
       setBuscandoLivres(false);
+    }
+  }
+
+  async function gerarLinkParaLoja(plat: CanalPublicacao) {
+    setGerandoLink(true);
+    setErroLojas('');
+    try {
+      const r = await erpApi.gerarLinkAutorizacao(plat);
+      setLinkAuth(r);
+    } catch (err) {
+      setErroLojas(err instanceof ApiErro ? err.message : `Não foi possível gerar o link de autorização (${plat}).`);
+    } finally {
+      setGerandoLink(false);
     }
   }
 
@@ -506,6 +522,86 @@ export function PainelConexao({
               </button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {/* Bloco de conexao self-service (Magalu ID para aiqfome, link 7 dias na 99Food, Portal no iFood) */}
+              <div
+                style={{
+                  padding: 12,
+                  borderRadius: 8,
+                  background: TEMA_PLATAFORMA[modalPlat].fundoSuave,
+                  border: `1px solid ${TEMA_PLATAFORMA[modalPlat].bordaSuave}`,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <strong style={{ fontSize: 13 }}>
+                    {modalPlat === 'AIQFOME'
+                      ? 'Conectar loja com ID Magalu (Self-service)'
+                      : modalPlat === '99FOOD'
+                        ? 'Autorizar nova loja 99Food (Link de 7 dias)'
+                        : 'Autorização no Portal do Parceiro iFood'}
+                  </strong>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {modalPlat !== 'IFOOD' ? (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        style={{ background: TEMA_PLATAFORMA[modalPlat].cor, color: TEMA_PLATAFORMA[modalPlat].corTexto, borderColor: TEMA_PLATAFORMA[modalPlat].cor, fontWeight: 600 }}
+                        disabled={gerandoLink}
+                        onClick={() => void gerarLinkParaLoja(modalPlat)}
+                      >
+                        {gerandoLink ? 'Gerando link...' : modalPlat === 'AIQFOME' ? 'Gerar link Magalu ID' : 'Gerar link 99Food'}
+                      </button>
+                    ) : (
+                      <a
+                        href="https://portal.ifood.com.br"
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-sm"
+                        style={{ background: TEMA_PLATAFORMA.IFOOD.cor, color: TEMA_PLATAFORMA.IFOOD.corTexto, borderColor: TEMA_PLATAFORMA.IFOOD.cor, fontWeight: 600, textDecoration: 'none' }}
+                      >
+                        Abrir Portal do Parceiro
+                      </a>
+                    )}
+                    <button type="button" className="btn btn-sm" disabled={buscandoLivres} onClick={() => void abrirModalPlataforma(modalPlat)}>
+                      Atualizar lista
+                    </button>
+                  </div>
+                </div>
+                {modalPlat === 'IFOOD' && !linkAuth ? (
+                  <div style={{ fontSize: 12, color: '#374151' }}>
+                    O aplicativo da Target no iFood é centralizado: autorize a loja pelo Portal do Parceiro e clique em <strong>Atualizar lista</strong>.
+                  </div>
+                ) : null}
+                {linkAuth ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 4 }}>
+                    <div style={{ fontSize: 12, color: '#1f2937' }}>{linkAuth.instrucao}</div>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <a
+                        href={linkAuth.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn btn-sm btn-primary"
+                        style={{ textDecoration: 'none' }}
+                      >
+                        Abrir link de autorização
+                      </a>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(linkAuth.url);
+                          notificar('ok', 'Link copiado para a área de transferência.');
+                        }}
+                      >
+                        Copiar link
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+
               {erroLojas ? (
                 <div className="banner banner-err" role="alert">
                   {erroLojas}

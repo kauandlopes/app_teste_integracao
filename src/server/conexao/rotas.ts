@@ -254,6 +254,11 @@ export function rotasConexao(): Router {
   };
   api.post('/lojas/vincular', mudarLoja('/hub/v1/conexao/lojas'));
   api.post('/lojas/liberar', mudarLoja('/hub/v1/conexao/lojas/liberar'));
+  api.post('/lojas/autorizar-link', async (req, res) => {
+    const plataforma = String(req.body?.plataforma ?? '').toUpperCase();
+    if (!plataforma) return res.status(400).json({ erro: 'Informe a plataforma.' });
+    repassar(res, await hubFetch('/hub/v1/conexao/lojas/autorizar-link', { metodo: 'POST', body: { plataforma } }));
+  });
   api.post('/lojas/atualizar', async (_req, res) => {
     await atualizarEstadoConexao();
     res.json({ ok: true });

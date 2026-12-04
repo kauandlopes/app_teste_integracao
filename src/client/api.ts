@@ -123,6 +123,8 @@ export const erpApi = {
   credenciais: () => req<Credenciais>('/credenciais'),
 
   lojasLivres: (plataforma?: 'IFOOD' | '99FOOD' | 'AIQFOME') => req<any>(`/lojas-livres${plataforma ? `?plataforma=${id(plataforma)}` : ''}`),
+  gerarLinkAutorizacao: (plataforma: CanalPublicacao) =>
+    req<{ plataforma: string; tipo: string; url: string; validoPorDias?: number; instrucao: string }>('/lojas/autorizar-link', 'POST', { plataforma }),
   obterPadroes: () => req<PadroesConexao>('/padroes'),
   salvarPadroes: (plataforma: CanalPublicacao, padroes: unknown, aceito: boolean) => req<{ ok: boolean; padroes: PadroesConexao }>('/padroes', 'POST', { plataforma, padroes, aceito }),
   vincularLoja: (plataforma: string, loja: string) => req<{ lojas?: LojaVinculada[] }>('/lojas/vincular', 'POST', { plataforma, loja }),
