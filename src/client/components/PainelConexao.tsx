@@ -62,8 +62,9 @@ export function PainelConexao({
   const [buscandoLivres, setBuscandoLivres] = useState(false);
   const [modalPlat, setModalPlat] = useState<CanalPublicacao | null>(null);
   const [modalOnboarding, setModalOnboarding] = useState<CanalPublicacao | null>(null);
-  const [linkAuth, setLinkAuth] = useState<{ url: string; tipo: string; instrucao: string; validoPorDias?: number } | null>(null);
+  const [linkAuth, setLinkAuth] = useState<{ url: string; tipo: string; instrucao: string; validoPorDias?: number; userCode?: string } | null>(null);
   const [gerandoLink, setGerandoLink] = useState(false);
+  const [mostrarListaAdmin, setMostrarListaAdmin] = useState(false);
   const [erroLojas, setErroLojas] = useState('');
   const conectada = !!sessao.cnpj && sessao.temTokenConexao && !sessao.conexaoEncerrada;
   const [ocupadoLoja, setOcupadoLoja] = useState<string | null>(null);
@@ -109,6 +110,7 @@ export function PainelConexao({
     setModalPlat(plat);
     setErroLojas('');
     setLinkAuth(null);
+    setMostrarListaAdmin(false);
     setLivresIfood([]);
     setLivres99([]);
     setLivresAiqfome([]);
@@ -522,7 +524,7 @@ export function PainelConexao({
               </button>
             </div>
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {/* Bloco de conexao self-service (Magalu ID para aiqfome, link 7 dias na 99Food, Portal no iFood) */}
+              {/* Fluxo principal para o usuario normal: Link de Vinculacao Self-Service */}
               <div
                 style={{
                   padding: 12,
@@ -537,46 +539,40 @@ export function PainelConexao({
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <strong style={{ fontSize: 13 }}>
                     {modalPlat === 'AIQFOME'
-                      ? 'Conectar loja com ID Magalu (Self-service)'
+                      ? 'Link de vinculação — Login com ID Magalu'
                       : modalPlat === '99FOOD'
-                        ? 'Autorizar nova loja 99Food (Link de 7 dias)'
-                        : 'Autorização no Portal do Parceiro iFood'}
+                        ? 'Link de vinculação — 99Food (válido por 7 dias)'
+                        : 'Vinculação iFood (Self-service / Portal)'}
                   </strong>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    {modalPlat !== 'IFOOD' ? (
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        style={{ background: TEMA_PLATAFORMA[modalPlat].cor, color: TEMA_PLATAFORMA[modalPlat].corTexto, borderColor: TEMA_PLATAFORMA[modalPlat].cor, fontWeight: 600 }}
-                        disabled={gerandoLink}
-                        onClick={() => void gerarLinkParaLoja(modalPlat)}
-                      >
-                        {gerandoLink ? 'Gerando link...' : modalPlat === 'AIQFOME' ? 'Gerar link Magalu ID' : 'Gerar link 99Food'}
-                      </button>
-                    ) : (
-                      <a
-                        href="https://portal.ifood.com.br"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="btn btn-sm"
-                        style={{ background: TEMA_PLATAFORMA.IFOOD.cor, color: TEMA_PLATAFORMA.IFOOD.corTexto, borderColor: TEMA_PLATAFORMA.IFOOD.cor, fontWeight: 600, textDecoration: 'none' }}
-                      >
-                        Abrir Portal do Parceiro
-                      </a>
-                    )}
-                    <button type="button" className="btn btn-sm" disabled={buscandoLivres} onClick={() => void abrirModalPlataforma(modalPlat)}>
-                      Atualizar lista
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      style={{ background: TEMA_PLATAFORMA[modalPlat].cor, color: TEMA_PLATAFORMA[modalPlat].corTexto, borderColor: TEMA_PLATAFORMA[modalPlat].cor, fontWeight: 600 }}
+                      disabled={gerandoLink}
+                      onClick={() => void gerarLinkParaLoja(modalPlat)}
+                    >
+                      {gerandoLink
+                        ? 'Gerando...'
+                        : modalPlat === 'AIQFOME'
+                          ? 'Gerar link Magalu ID'
+                          : modalPlat === '99FOOD'
+                            ? 'Gerar link 99Food'
+                            : 'Gerar link / Verificar iFood'}
                     </button>
                   </div>
                 </div>
-                {modalPlat === 'IFOOD' && !linkAuth ? (
-                  <div style={{ fontSize: 12, color: '#374151' }}>
-                    O aplicativo da Target no iFood é centralizado: autorize a loja pelo Portal do Parceiro e clique em <strong>Atualizar lista</strong>.
-                  </div>
-                ) : null}
+                <div style={{ fontSize: 12, color: '#374151' }}>
+                  <strong>Regra para o usuário final:</strong> no ERP em produção, o lojista comum deve receber apenas o <strong>link de vinculação</strong> abaixo — nunca a lista global de lojas disponíveis do aplicativo.
+                </div>
                 {linkAuth ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 4 }}>
                     <div style={{ fontSize: 12, color: '#1f2937' }}>{linkAuth.instrucao}</div>
+                    {linkAuth.userCode ? (
+                      <div style={{ fontSize: 12, fontFamily: 'monospace', fontWeight: 700 }}>
+                        Código iFood (userCode): {linkAuth.userCode}
+                      </div>
+                    ) : null}
                     <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                       <a
                         href={linkAuth.url}
@@ -585,7 +581,7 @@ export function PainelConexao({
                         className="btn btn-sm btn-primary"
                         style={{ textDecoration: 'none' }}
                       >
-                        Abrir link de autorização
+                        Abrir link de vinculação
                       </a>
                       <button
                         type="button"
@@ -602,12 +598,33 @@ export function PainelConexao({
                 ) : null}
               </div>
 
+              {/* Lista de lojas disponiveis: restrita ao Admin / Homologacao */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4, borderTop: '1px solid var(--border)' }}>
+                <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  Área Admin / Homologação (lista global de lojas livres)
+                </span>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button
+                    type="button"
+                    className="btn btn-sm"
+                    onClick={() => setMostrarListaAdmin((v) => !v)}
+                  >
+                    {mostrarListaAdmin ? 'Ocultar lista Admin' : 'Mostrar lista Admin'}
+                  </button>
+                  {mostrarListaAdmin ? (
+                    <button type="button" className="btn btn-sm" disabled={buscandoLivres} onClick={() => void abrirModalPlataforma(modalPlat)}>
+                      Atualizar lista
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+
               {erroLojas ? (
                 <div className="banner banner-err" role="alert">
                   {erroLojas}
                 </div>
               ) : null}
-              {buscandoLivres ? (
+              {!mostrarListaAdmin ? null : buscandoLivres ? (
                 <div style={{ fontSize: 13, color: 'var(--text-muted)', padding: '12px 0' }}>
                   Consultando lojas disponíveis na plataforma {TEMA_PLATAFORMA[modalPlat].nome}...
                 </div>

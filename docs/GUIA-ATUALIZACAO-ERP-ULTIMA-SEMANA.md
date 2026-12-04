@@ -49,6 +49,13 @@ Ao conectar uma loja no ERP (`iFood`, `99Food` ou `aiqfome`), o operador passa p
 
 Os padrões e a data/hora do termo aceito são persistidos em `POST /api/padroes` (tabela `ajustes`, chave `padroesConexao`) e retornados em `GET /api/sessao`.
 
+### 3.1. Regra de Visibilidade na Conexão (Admin vs Usuário Normal) e Links Self-Service
+- **Lista global de lojas disponíveis (`/hub/v1/conexao/lojas-disponiveis`):** deve ser exibida **apenas para Administradores / Homologação**. Nunca expor lojas de outros estabelecimentos para o lojista final.
+- **Usuário normal (lojista):** usa o endpoint `POST /hub/v1/conexao/lojas/autorizar-link` para gerar um **link de vinculação self-service**:
+  - **aiqfome:** gera URL OAuth do **ID Magalu** (`state` com nonce ligado à empresa). Ao concluir o login, o callback vincula as lojas automaticamente.
+  - **99Food:** gera URL de autoatendimento válida por **7 dias** para o dono da loja autorizar o app.
+  - **iFood (Centralizado vs Distribuído):** quando o app no Portal do Desenvolvedor iFood está no modo **Centralizado** (`client_credentials`), não existe link OAuth por loja — o lojista autoriza no Portal do Parceiro. Para gerar link direto sem o dev intervir (`https://portal.ifood.com.br/apps/code?c=USER_CODE`), o aplicativo no Portal do Desenvolvedor iFood precisa estar cadastrado como **Aplicativo Distribuído** (que libera `POST /authentication/v1.0/oauth/userCode` + troca do `authorizationCode` retornado ao lojista).
+
 ---
 
 ## 4. Resumo de Outras Melhorias da Semana no Hub e Simulador
